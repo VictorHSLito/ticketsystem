@@ -42,6 +42,14 @@ type User struct {
 	Role     Role `gorm:"foreignKey:RoleID"`
 }
 
+type Application struct {
+	gorm.Model
+	Name         string  `gorm:"unique;notNull"`
+	ClientID     string  `gorm:"unique;notNull"`
+	ClientSecret string  `gorm:"notNull"`
+	Scopes       []Scope `gorm:"many2many:apps_scopes;"`
+}
+
 type Booking struct {
 	gorm.Model
 	UserID        uint

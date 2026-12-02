@@ -10,9 +10,19 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
+type GrantType string
+
+const (
+	Password          GrantType = "password"
+	ClientCredentials GrantType = "client_credentials"
+)
+
 type LoginRequestDTO struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	GrantType    GrantType `json:"grant_type" binding:"required,oneof=password client_credentials"`
+	Username     string    `json:"username" binding:"required_if=GrantType password"`
+	Password     string    `json:"password" binding:"required_if=GrantType password"`
+	ClientID     string    `json:"client_id" binding:"required_if=GrantType client_credentials"`
+	ClientSecret string    `json:"client_secret" binding:"required_if=GrantType client_credentials"`
 }
 
 type AuthController struct {
