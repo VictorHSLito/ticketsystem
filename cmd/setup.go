@@ -99,6 +99,7 @@ func NewApp() (*App, error) {
 		&domain.User{},
 		&domain.Booking{},
 		&domain.Ticket{},
+		&domain.Application{},
 	); err != nil {
 		return nil, fmt.Errorf("failed to auto-migrate database: %w", err)
 	}
