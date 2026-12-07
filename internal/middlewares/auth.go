@@ -1,36 +1,37 @@
 package middlewares
 
 import (
+	"crypto/rsa"
 	"fmt"
-	"os"
+	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 )
 
-const publicRSAKey = "../publicKey.pem"
+type ApiMiddleware struct {
+	publicRSAKey *rsa.PublicKey
+}
 
-func AuthMiddleware() gin.HandlerFunc {
+func NewMiddleware(publicKey *rsa.PublicKey) *ApiMiddleware {
+	return &ApiMiddleware{publicRSAKey: publicKey}
+}
+
+func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		tokenString := c.GetHeader("Authorization")
+		authHeader := c.GetHeader("Authorization")
 
-		if tokenString == "" {
+		if authHeader == "" {
 			c.AbortWithStatusJSON(401, gin.H{"error": "Authorization required"})
 			return
 		}
 
-		tokenString = strings.TrimPrefix(tokenString, "Bearer ")
+		parts := strings.SplitN(authHeader, " ", 2)
+		tokenString := strings.TrimSpace(parts[1])
 
-		pkBytes, err := os.ReadFile(publicRSAKey)
-		if err != nil {
-			c.AbortWithStatusJSON(500, gin.H{"error": "Internal server error reading public key"})
-			return
-		}
-
-		pubKey, err := jwt.ParseRSAPublicKeyFromPEM(pkBytes)
-		if err != nil {
-			c.AbortWithStatusJSON(500, gin.H{"error": "Internal server error parsing public key"})
+		if len(parts) != 2 || strings.EqualFold(parts[0], "Bearer") || tokenString == "" {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization header format"})
 			return
 		}
 
@@ -38,7 +39,7 @@ func AuthMiddleware() gin.HandlerFunc {
 			if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 			}
-			return pubKey, nil
+			return m.publicRSAKey, nil
 		})
 
 		if err != nil || !token.Valid {

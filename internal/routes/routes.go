@@ -6,9 +6,13 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/middlewares"
 )
 
-func RegisterEventsGroup(rg *gin.Engine, h *controllers.EventController) {
+func RegisterEventsGroup(
+	rg *gin.Engine,
+	h *controllers.EventController,
+	apiMiddleware *middlewares.ApiMiddleware,
+) {
 	events := rg.Group("/events")
-	events.Use(middlewares.AuthMiddleware())
+	events.Use(apiMiddleware.AuthMiddleware())
 	{
 		events.GET("/", h.ListEvents)
 		events.GET("/:id", h.ListEventByID)
@@ -25,9 +29,13 @@ func RegisterUserGroup(rg *gin.Engine, h *controllers.UserController) {
 	}
 }
 
-func RegisterBookingGroup(rg *gin.Engine, h *controllers.BookingController) {
+func RegisterBookingGroup(
+	rg *gin.Engine,
+	h *controllers.BookingController,
+	apiMiddleware *middlewares.ApiMiddleware,
+) {
 	booking := rg.Group("/booking")
-	booking.Use(middlewares.AuthMiddleware())
+	booking.Use(apiMiddleware.AuthMiddleware())
 	{
 		booking.POST("/reserve", h.CreateBooking)
 		booking.POST("/confirm", h.ConfirmBooking)
@@ -46,5 +54,17 @@ func RegisterAdminGroup(rg *gin.Engine, h *controllers.AdminController) {
 	admin := rg.Group("/setup-admin")
 	{
 		admin.POST("/", h.CreateAdmin)
+	}
+}
+
+func RegisterApplicationGroup(
+	rg *gin.Engine,
+	h *controllers.ApplicationController,
+	apiMiddleware *middlewares.ApiMiddleware,
+) {
+	applications := rg.Group("/apps")
+	applications.Use(apiMiddleware.AuthMiddleware())
+	{
+		applications.POST("/", h.CreateApplication)
 	}
 }

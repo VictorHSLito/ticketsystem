@@ -17,6 +17,7 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/database"
 	"github.com/victorhslito/ticketsystem/internal/domain"
 	"github.com/victorhslito/ticketsystem/internal/logger"
+	"github.com/victorhslito/ticketsystem/internal/middlewares"
 	"github.com/victorhslito/ticketsystem/internal/routes"
 
 	"github.com/victorhslito/ticketsystem/internal/repository"
@@ -68,7 +69,7 @@ func NewApp() (*App, error) {
 		return nil, errors.New("error trying to read public key")
 	}
 
-	verifyKey, err := jwt.ParseRSAPublicKeyFromPEM(verifyBytes)
+	publicKey, err := jwt.ParseRSAPublicKeyFromPEM(verifyBytes)
 	if err != nil {
 		return nil, errors.New("error trying to convert public key")
 	}
@@ -116,30 +117,38 @@ func NewApp() (*App, error) {
 	bookingRepository := repository.NewBookingRepository(db)
 	seatRepository := repository.NewSeatsRepository(db)
 	ticketRepository := repository.NewTicketRepository(db)
+	applicationRepository := repository.NewApplicationRepository(db)
+	scopeRepository := repository.NewScopeRepository(db)
+	roleRepository := repository.NewRoleRepository(db)
 
-	userService := service.NewUserService(userRepository, apiLogger)
+	userService := service.NewUserService(userRepository, roleRepository, apiLogger)
 	eventService := service.NewEventService(eventRepository)
 	bookingService := service.NewBookingService(bookingRepository, userRepository, eventRepository)
 	queueService := service.NewQueueService(sqsClient, queueURL)
 	confirmBookingService := service.NewConfirmBookingService(bookingRepository, apiLogger)
 	expireBookingService := service.NewExpireBookingService(bookingRepository, seatRepository, ticketRepository, apiLogger)
-	authService := service.NewAuthService(userRepository, signKey, verifyKey, expiresIn, apiLogger)
-	adminService := service.NewAdminService(userRepository)
+	authService := service.NewAuthService(userRepository, signKey, publicKey, expiresIn, apiLogger)
+	adminService := service.NewAdminService(userRepository, roleRepository)
+	applicationService := service.NewApplicationService(applicationRepository, scopeRepository)
 
 	userHandler := controllers.NewUserController(userService, apiLogger)
 	eventHandler := controllers.NewEventController(eventService, apiLogger)
 	bookingHandler := controllers.NewBookingController(bookingService, queueService, confirmBookingService, apiLogger)
 	authHandler := controllers.NewAuthController(authService, apiLogger)
 	adminHandler := controllers.NewAdminController(adminService, apiLogger)
+	applicationHandler := controllers.NewApplicationController(applicationService, apiLogger)
 
 	router := gin.Default()
 	router.Use(controllers.ErrorHandler())
 
-	routes.RegisterBookingGroup(router, bookingHandler)
-	routes.RegisterEventsGroup(router, eventHandler)
+	apiMiddleware := middlewares.NewMiddleware(publicKey)
+
+	routes.RegisterBookingGroup(router, bookingHandler, apiMiddleware)
+	routes.RegisterEventsGroup(router, eventHandler, apiMiddleware)
 	routes.RegisterUserGroup(router, userHandler)
 	routes.RegisterAuthGroup(router, authHandler)
 	routes.RegisterAdminGroup(router, adminHandler)
+	routes.RegisterApplicationGroup(router, applicationHandler, apiMiddleware)
 
 	return &App{
 		Router:               router,
