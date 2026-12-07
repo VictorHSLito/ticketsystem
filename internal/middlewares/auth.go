@@ -28,12 +28,13 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 		}
 
 		parts := strings.SplitN(authHeader, " ", 2)
-		tokenString := strings.TrimSpace(parts[1])
 
-		if len(parts) != 2 || strings.EqualFold(parts[0], "Bearer") || tokenString == "" {
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization header format"})
 			return
 		}
+
+		tokenString := strings.TrimSpace(parts[1])
 
 		token, err := jwt.Parse(tokenString, func(t *jwt.Token) (any, error) {
 			if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
