@@ -63,6 +63,12 @@ type Ticket struct {
 	SeatID     uint
 }
 
+const (
+	RoleUser       = "user"
+	RoleAdmin      = "admin"
+	RolePaymentGtw = "payment_gtw"
+)
+
 type Role struct {
 	ID     uint
 	Name   string  `gorm:"unique"`
