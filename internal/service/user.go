@@ -12,21 +12,28 @@ import (
 
 type UserService struct {
 	r      repository.UserRepository
+	rr     repository.RoleRepository
 	logger *slog.Logger
 }
 
-func NewUserService(r repository.UserRepository, logger *slog.Logger) *UserService {
-	return &UserService{r: r, logger: logger.With("component", "user_service")}
+func NewUserService(r repository.UserRepository, rr repository.RoleRepository, logger *slog.Logger) *UserService {
+	return &UserService{r: r, rr: rr, logger: logger.With("component", "user_service")}
 }
 
 func (s *UserService) CreateUser(username, email, password string) (uint, error) {
 	if s.isUserAlreadyExists(email) {
 		return 0, domain.ErrUserAlreadyExists
 	}
+
+	userRole, err := s.rr.FindByName(domain.RoleUser)
+	if err != nil {
+		return 0, fmt.Errorf("create user: %w", err)
+	}
+
 	user := &domain.User{
 		Username: username,
 		Email:    email,
-		RoleID:   1,
+		RoleID:   userRole.ID,
 	}
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {

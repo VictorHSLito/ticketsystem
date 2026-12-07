@@ -13,6 +13,7 @@ func SeedDatabase(db *gorm.DB) error {
 		{Name: "bookings:reserve"},
 		{Name: "bookings:confirm"},
 		{Name: "bookings:reject"},
+		{Name: "application:create"},
 	}
 
 	for i := range scopes {
@@ -40,6 +41,7 @@ func SeedDatabase(db *gorm.DB) error {
 			"bookings:reserve",
 			"bookings:confirm",
 			"bookings:reject",
+			"application:create",
 		},
 		"payment_gtw": {
 			"bookings:confirm",

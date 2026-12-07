@@ -127,9 +127,9 @@ func NewApp() (*App, error) {
 	queueService := service.NewQueueService(sqsClient, queueURL)
 	confirmBookingService := service.NewConfirmBookingService(bookingRepository, apiLogger)
 	expireBookingService := service.NewExpireBookingService(bookingRepository, seatRepository, ticketRepository, apiLogger)
-	authService := service.NewAuthService(userRepository, signKey, publicKey, expiresIn, apiLogger)
+	authService := service.NewAuthService(userRepository, applicationRepository, signKey, publicKey, expiresIn, apiLogger)
 	adminService := service.NewAdminService(userRepository, roleRepository)
-	applicationService := service.NewApplicationService(applicationRepository, scopeRepository)
+	applicationService := service.NewApplicationService(applicationRepository, scopeRepository, apiLogger)
 
 	userHandler := controllers.NewUserController(userService, apiLogger)
 	eventHandler := controllers.NewEventController(eventService, apiLogger)

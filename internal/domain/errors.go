@@ -18,4 +18,6 @@ var (
 	ErrApplicationAlreadyExists   = errors.New("application with this name already exists")
 	ErrInvalidScopes              = errors.New("one or more scopes do not exist")
 	ErrRoleNotFound               = errors.New("role not found")
+	ErrInvalidCredentials         = errors.New("invalid credentials")
+	ErrApplicationNotFound        = errors.New("application not found")
 )

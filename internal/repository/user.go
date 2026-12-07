@@ -88,7 +88,7 @@ func (r *userRepositoryImpl) Update(user *domain.User) (*domain.User, error) {
 func (r *userRepositoryImpl) FindByUsername(username string) (*domain.User, error) {
 	var user domain.User
 
-	err := r.db.Where("username = ?", username).Find(&user).Error
+	err := r.db.Preload("Role.Scopes").Where("username = ?", username).First(&user).Error
 	if err != nil && errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, domain.ErrUserNotFound
 	}
