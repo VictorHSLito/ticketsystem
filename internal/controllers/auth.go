@@ -13,8 +13,8 @@ import (
 type GrantType string
 
 const (
-	Password          GrantType = "password"
-	ClientCredentials GrantType = "client_credentials"
+	GrantPassword          GrantType = "password"
+	GrantClientCredentials GrantType = "client_credentials"
 )
 
 type LoginRequestDTO struct {
@@ -41,15 +41,32 @@ func (h *AuthController) GenerateToken(c *gin.Context) {
 		return
 	}
 
-	token, err := h.authService.GenerateToken(loginRequest.Username, loginRequest.Password)
-	if err != nil && errors.Is(err, domain.ErrUserNotFound) {
-		c.Error(ErrUserNotFound)
-		return
-	}
+	switch loginRequest.GrantType {
+	case GrantPassword:
+		token, err := h.authService.GeneratePasswordToken(loginRequest.Username, loginRequest.Password)
+		if err != nil && errors.Is(err, domain.ErrUserNotFound) || errors.Is(err, domain.ErrInvalidCredentials) {
+			c.Error(ErrInvalidCredentials)
+			return
+		}
 
-	if err != nil {
+		if err != nil {
+			c.Error(ErrInternalServer)
+			return
+		}
+
+		c.JSON(http.StatusOK, token)
+
+	case GrantClientCredentials:
+		token, err := h.authService.GenerateClientCredentialsToken(loginRequest.ClientID, loginRequest.ClientSecret)
+		if err != nil && errors.Is(err, domain.ErrInvalidCredentials) {
+			c.Error(ErrInvalidCredentials)
+		}
+
+		c.JSON(http.StatusOK, token)
+
+	default:
+		h.logger.Info("unsupported grant type")
 		c.Error(ErrInternalServer)
 		return
 	}
-	c.JSON(http.StatusOK, token)
 }

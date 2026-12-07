@@ -2,11 +2,13 @@ package service
 
 import (
 	"crypto/rsa"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/victorhslito/ticketsystem/internal/auth"
 	"github.com/victorhslito/ticketsystem/internal/domain"
 	"github.com/victorhslito/ticketsystem/internal/repository"
 	"golang.org/x/crypto/bcrypt"
@@ -14,26 +16,21 @@ import (
 
 type AuthService struct {
 	ur        repository.UserRepository
+	ar        repository.ApplicationRepository
 	signKey   *rsa.PrivateKey
 	verifyKey *rsa.PublicKey
 	expiresIn time.Duration
 	logger    *slog.Logger
 }
 
-type CustomClaims struct {
-	Roles  []string `json:"roles"`
-	Email  string   `json:"email"`
-	UserId uint     `json:"userId"`
-	jwt.RegisteredClaims
-}
-
 type AccessTokenResponseDTO struct {
-	AccessToken string        `json:"accessToken"`
-	ExpiresIn   time.Duration `json:"expiresIn"`
+	AccessToken string  `json:"accessToken"`
+	ExpiresIn   float64 `json:"expiresIn"`
 }
 
 func NewAuthService(
 	userRepository repository.UserRepository,
+	applicationRepository repository.ApplicationRepository,
 	signKey *rsa.PrivateKey,
 	verifyKey *rsa.PublicKey,
 	expiresIn time.Duration,
@@ -41,6 +38,7 @@ func NewAuthService(
 ) *AuthService {
 	return &AuthService{
 		ur:        userRepository,
+		ar:        applicationRepository,
 		signKey:   signKey,
 		verifyKey: verifyKey,
 		expiresIn: expiresIn,
@@ -48,7 +46,7 @@ func NewAuthService(
 	}
 }
 
-func (s *AuthService) GenerateToken(username string, password string) (*AccessTokenResponseDTO, error) {
+func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessTokenResponseDTO, error) {
 	user, err := s.ur.FindByUsername(username)
 	if err != nil {
 		s.logger.Info("User not found")
@@ -58,18 +56,26 @@ func (s *AuthService) GenerateToken(username string, password string) (*AccessTo
 	err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password))
 	if err != nil {
 		s.logger.Info("Passwords doesn't match")
-		return nil, fmt.Errorf("generate token: %w", err)
+		return nil, fmt.Errorf("generate password token: %w", domain.ErrInvalidCredentials)
 	}
 
 	issuedAt := jwt.NewNumericDate(time.Now())
 
 	t := jwt.New(jwt.GetSigningMethod(jwt.SigningMethodRS256.Name))
 
-	t.Claims = &CustomClaims{
-		[]string{"User"},
-		user.Email,
-		user.ID,
-		jwt.RegisteredClaims{
+	scopes := make([]string, 0)
+
+	for _, scope := range user.Role.Scopes {
+		scopes = append(scopes, scope.Name)
+	}
+
+	t.Claims = &auth.CustomClaims{
+		TokenType: auth.User,
+		Roles:     []string{user.Role.Name},
+		Scopes:    scopes,
+		Email:     user.Email,
+		UserId:    user.ID,
+		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    "ticketsystem",
 			Subject:   username,
 			IssuedAt:  issuedAt,
@@ -82,6 +88,45 @@ func (s *AuthService) GenerateToken(username string, password string) (*AccessTo
 
 	return &AccessTokenResponseDTO{
 		AccessToken: ss,
-		ExpiresIn:   s.expiresIn,
+		ExpiresIn:   s.expiresIn.Seconds(),
+	}, nil
+}
+
+func (s *AuthService) GenerateClientCredentialsToken(clientId, clientSecret string) (*AccessTokenResponseDTO, error) {
+	application, err := s.ar.FindByID(clientId)
+	if err != nil && errors.Is(err, domain.ErrApplicationNotFound) || err != nil {
+		return nil, fmt.Errorf("generate client credentials token: %w", domain.ErrInvalidCredentials)
+	}
+
+	err = bcrypt.CompareHashAndPassword([]byte(application.ClientSecret), []byte(clientSecret))
+	if err != nil {
+		return nil, fmt.Errorf("generate client credentials token: %w", domain.ErrInvalidCredentials)
+	}
+
+	issuedAt := jwt.NewNumericDate(time.Now())
+	scopes := make([]string, 0)
+
+	for _, scope := range application.Scopes {
+		scopes = append(scopes, scope.Name)
+	}
+	t := jwt.New(jwt.GetSigningMethod(jwt.SigningMethodRS256.Name))
+
+	t.Claims = &auth.CustomClaims{
+		TokenType: auth.Client,
+		Scopes:    scopes,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    "ticketsystem",
+			Subject:   clientId,
+			IssuedAt:  issuedAt,
+			ExpiresAt: jwt.NewNumericDate(issuedAt.Add(s.expiresIn * time.Second)),
+		},
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, t.Claims)
+	ss, err := token.SignedString(s.signKey)
+
+	return &AccessTokenResponseDTO{
+		AccessToken: ss,
+		ExpiresIn:   s.expiresIn.Seconds(),
 	}, nil
 }
