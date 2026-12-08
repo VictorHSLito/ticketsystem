@@ -41,6 +41,8 @@ var (
 	ErrAppAlreadyExists    = &ApiError{Status: http.StatusConflict, Type: "about:blank", Title: "Conflict", Detail: "Application with this name already exists"}
 	ErrInvalidScopes       = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "One or more scopes do not exist"}
 	ErrInvalidCredentials  = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Invalid Credentials", Detail: "One or more credentials are invalid"}
+	ErrUnauthorized        = &ApiError{Status: http.StatusUnauthorized, Type: "about:blank", Title: "Not Authorized", Detail: "Not authenticated or expired"}
+	ErrForbidden           = &ApiError{Status: http.StatusForbidden, Type: "about:blank", Title: "Forbidden", Detail: "You don't have enough permissions to realize this operation"}
 )
 
 func ErrorHandler() gin.HandlerFunc {

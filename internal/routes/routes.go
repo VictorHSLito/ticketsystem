@@ -64,6 +64,7 @@ func RegisterApplicationGroup(
 ) {
 	applications := rg.Group("/apps")
 	applications.Use(apiMiddleware.AuthMiddleware())
+	applications.Use(apiMiddleware.RequireScope("application:create"))
 	{
 		applications.POST("/", h.CreateApplication)
 	}

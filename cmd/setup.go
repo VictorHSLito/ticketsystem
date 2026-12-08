@@ -141,7 +141,7 @@ func NewApp() (*App, error) {
 	router := gin.Default()
 	router.Use(controllers.ErrorHandler())
 
-	apiMiddleware := middlewares.NewMiddleware(publicKey)
+	apiMiddleware := middlewares.NewMiddleware(publicKey, apiLogger)
 
 	routes.RegisterBookingGroup(router, bookingHandler, apiMiddleware)
 	routes.RegisterEventsGroup(router, eventHandler, apiMiddleware)

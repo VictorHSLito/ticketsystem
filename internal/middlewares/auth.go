@@ -3,19 +3,23 @@ package middlewares
 import (
 	"crypto/rsa"
 	"fmt"
-	"net/http"
+	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/victorhslito/ticketsystem/internal/auth"
+	"github.com/victorhslito/ticketsystem/internal/controllers"
 )
 
 type ApiMiddleware struct {
 	publicRSAKey *rsa.PublicKey
+	logger       *slog.Logger
 }
 
-func NewMiddleware(publicKey *rsa.PublicKey) *ApiMiddleware {
-	return &ApiMiddleware{publicRSAKey: publicKey}
+func NewMiddleware(publicKey *rsa.PublicKey, logger *slog.Logger) *ApiMiddleware {
+	return &ApiMiddleware{publicRSAKey: publicKey, logger: logger.With("component", "api_middleware")}
 }
 
 func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
@@ -23,20 +27,20 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 		authHeader := c.GetHeader("Authorization")
 
 		if authHeader == "" {
-			c.AbortWithStatusJSON(401, gin.H{"error": "Authorization required"})
+			c.Error(controllers.ErrUnauthorized)
 			return
 		}
 
 		parts := strings.SplitN(authHeader, " ", 2)
 
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization header format"})
+			c.Error(controllers.ErrUnauthorized)
 			return
 		}
 
 		tokenString := strings.TrimSpace(parts[1])
 
-		token, err := jwt.Parse(tokenString, func(t *jwt.Token) (any, error) {
+		token, err := jwt.ParseWithClaims(tokenString, &auth.CustomClaims{}, func(t *jwt.Token) (any, error) {
 			if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 			}
@@ -44,16 +48,44 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 		})
 
 		if err != nil || !token.Valid {
-			c.AbortWithStatusJSON(401, gin.H{"error": "Invalid token or expired"})
+			c.Error(controllers.ErrUnauthorized)
 			return
 		}
 
-		claims, ok := token.Claims.(jwt.MapClaims)
+		claims, ok := token.Claims.(*auth.CustomClaims)
 		if !ok {
-			c.AbortWithStatusJSON(401, gin.H{"error": "Invalid token claims"})
+			c.Error(controllers.ErrUnauthorized)
 			return
 		}
 		c.Set("claims", claims)
+		c.Next()
+	}
+}
+
+func (m *ApiMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw, exists := c.Get("claims")
+		if !exists {
+			m.logger.Error("Failed to read claims: AuthMiddleware didn't created claims")
+			c.Error(controllers.ErrInternalServer)
+			c.Abort()
+			return
+		}
+
+		claims, ok := raw.(*auth.CustomClaims)
+		if !ok {
+			m.logger.Info("Wrong type in context")
+			c.Error(controllers.ErrInternalServer)
+			c.Abort()
+			return
+		}
+
+		if !slices.Contains(claims.Scopes, requiredScope) {
+			c.Error(controllers.ErrForbidden)
+			c.Abort()
+			return
+		}
+
 		c.Next()
 	}
 }
