@@ -28,6 +28,7 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 
 		if authHeader == "" {
 			c.Error(controllers.ErrUnauthorized)
+			c.Abort()
 			return
 		}
 
@@ -35,6 +36,7 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
 			c.Error(controllers.ErrUnauthorized)
+			c.Abort()
 			return
 		}
 
@@ -49,12 +51,14 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 
 		if err != nil || !token.Valid {
 			c.Error(controllers.ErrUnauthorized)
+			c.Abort()
 			return
 		}
 
 		claims, ok := token.Claims.(*auth.CustomClaims)
 		if !ok {
 			c.Error(controllers.ErrUnauthorized)
+			c.Abort()
 			return
 		}
 		c.Set("claims", claims)
@@ -66,7 +70,7 @@ func (m *ApiMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		raw, exists := c.Get("claims")
 		if !exists {
-			m.logger.Error("Failed to read claims: AuthMiddleware didn't created claims")
+			m.logger.Error("Failed to read claims: AuthMiddleware didn't create claims")
 			c.Error(controllers.ErrInternalServer)
 			c.Abort()
 			return
@@ -74,7 +78,7 @@ func (m *ApiMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
 
 		claims, ok := raw.(*auth.CustomClaims)
 		if !ok {
-			m.logger.Info("Wrong type in context")
+			m.logger.Error("Wrong type in context")
 			c.Error(controllers.ErrInternalServer)
 			c.Abort()
 			return

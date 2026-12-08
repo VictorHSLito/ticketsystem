@@ -14,11 +14,14 @@ func RegisterEventsGroup(
 	events := rg.Group("/events")
 	events.Use(apiMiddleware.AuthMiddleware())
 	{
-		events.GET("/", h.ListEvents)
-		events.GET("/:id", h.ListEventByID)
-		events.POST("/", h.CreateEvent)
-		events.GET("/:id/seats", h.ListAllSeats)
-		events.GET("/:id/seatStatus", h.ListSeatsByStatus)
+		events.GET("/", apiMiddleware.RequireScope("events:list"), h.ListEvents)
+
+		events.GET("/:id", apiMiddleware.RequireScope("events:read"), h.ListEventByID)
+
+		events.GET("/:id/seats", apiMiddleware.RequireScope("seats:list"), h.ListAllSeats)
+		events.GET("/:id/seatStatus", apiMiddleware.RequireScope("seats:list"), h.ListSeatsByStatus)
+
+		events.POST("/", apiMiddleware.RequireScope("events:create"), h.CreateEvent)
 	}
 }
 
@@ -37,9 +40,13 @@ func RegisterBookingGroup(
 	booking := rg.Group("/booking")
 	booking.Use(apiMiddleware.AuthMiddleware())
 	{
-		booking.POST("/reserve", h.CreateBooking)
-		booking.POST("/confirm", h.ConfirmBooking)
 		booking.GET("/:id", h.ListBookingByID)
+
+		booking.POST("/reserve", apiMiddleware.RequireScope("bookings:reserve"), h.CreateBooking)
+
+		booking.POST("/confirm", apiMiddleware.RequireScope("bookings:confirm"), h.ConfirmBooking)
+
+		booking.POST("/reject", apiMiddleware.RequireScope("bookings:reject"), h.RejectBooking)
 	}
 }
 
@@ -64,8 +71,7 @@ func RegisterApplicationGroup(
 ) {
 	applications := rg.Group("/apps")
 	applications.Use(apiMiddleware.AuthMiddleware())
-	applications.Use(apiMiddleware.RequireScope("application:create"))
 	{
-		applications.POST("/", h.CreateApplication)
+		applications.POST("/", apiMiddleware.RequireScope("application:create"), h.CreateApplication)
 	}
 }
