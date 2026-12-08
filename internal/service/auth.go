@@ -24,8 +24,8 @@ type AuthService struct {
 }
 
 type AccessTokenResponseDTO struct {
-	AccessToken string  `json:"accessToken"`
-	ExpiresIn   float64 `json:"expiresIn"`
+	AccessToken string `json:"accessToken"`
+	ExpiresIn   int64  `json:"expiresIn"`
 }
 
 func NewAuthService(
@@ -79,7 +79,7 @@ func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessT
 			Issuer:    "ticketsystem",
 			Subject:   username,
 			IssuedAt:  issuedAt,
-			ExpiresAt: jwt.NewNumericDate(issuedAt.Add(s.expiresIn * time.Second)),
+			ExpiresAt: &jwt.NumericDate{Time: issuedAt.Add(s.expiresIn)},
 		},
 	}
 
@@ -88,7 +88,7 @@ func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessT
 
 	return &AccessTokenResponseDTO{
 		AccessToken: ss,
-		ExpiresIn:   s.expiresIn.Seconds(),
+		ExpiresIn:   int64(s.expiresIn.Seconds()),
 	}, nil
 }
 
@@ -118,7 +118,7 @@ func (s *AuthService) GenerateClientCredentialsToken(clientId, clientSecret stri
 			Issuer:    "ticketsystem",
 			Subject:   clientId,
 			IssuedAt:  issuedAt,
-			ExpiresAt: jwt.NewNumericDate(issuedAt.Add(s.expiresIn * time.Second)),
+			ExpiresAt: &jwt.NumericDate{Time: issuedAt.Add(s.expiresIn)},
 		},
 	}
 
@@ -127,6 +127,6 @@ func (s *AuthService) GenerateClientCredentialsToken(clientId, clientSecret stri
 
 	return &AccessTokenResponseDTO{
 		AccessToken: ss,
-		ExpiresIn:   s.expiresIn.Seconds(),
+		ExpiresIn:   int64(s.expiresIn.Seconds()),
 	}, nil
 }
