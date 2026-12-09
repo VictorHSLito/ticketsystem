@@ -23,6 +23,7 @@ const (
 	Confirmed       BookingStatus = "CONFIRMED"
 	Expired         BookingStatus = "EXPIRED"
 	Canceled        BookingStatus = "CANCELED"
+	Rejected        BookingStatus = "REJECTED"
 )
 
 type Seat struct {

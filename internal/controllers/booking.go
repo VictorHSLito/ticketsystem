@@ -12,10 +12,10 @@ import (
 )
 
 type BookingController struct {
-	bookingService        *service.BookingService
-	queueService          *service.QueueService
-	confirmBookingService *service.ConfirmBookingService
-	logger                *slog.Logger
+	bookingService             *service.BookingService
+	queueService               *service.QueueService
+	updateBookingStatusService *service.UpdateBookingStatusService
+	logger                     *slog.Logger
 }
 
 type CreateBookingDTO struct {
@@ -28,13 +28,17 @@ type ConfirmBookingDTO struct {
 	BookingID uint `json:"bookingId" binding:"required"`
 }
 
+type RejectBookingDTO struct {
+	BookingID uint `json:"bookingId" binding:"required"`
+}
+
 func NewBookingController(
 	bookingService *service.BookingService,
 	queueService *service.QueueService,
-	confirmBookingService *service.ConfirmBookingService,
+	updateBookingStatusService *service.UpdateBookingStatusService,
 	logger *slog.Logger,
 ) *BookingController {
-	return &BookingController{bookingService: bookingService, queueService: queueService, confirmBookingService: confirmBookingService, logger: logger.With("component", "booking_handler")}
+	return &BookingController{bookingService: bookingService, queueService: queueService, updateBookingStatusService: updateBookingStatusService, logger: logger.With("component", "booking_handler")}
 }
 
 func (h *BookingController) CreateBooking(c *gin.Context) {
@@ -120,7 +124,35 @@ func (h *BookingController) ConfirmBooking(c *gin.Context) {
 		return
 	}
 
-	err := h.confirmBookingService.ConfirmBooking(confirmDTO.BookingID)
+	err := h.updateBookingStatusService.UpdateBooking(confirmDTO.BookingID, domain.Confirmed)
+
+	if err != nil && errors.Is(err, domain.ErrBookingNotFound) {
+		c.Error(ErrBookingNotFound)
+		return
+	}
+
+	if err != nil && errors.Is(err, domain.ErrBookingInvalidState) {
+		c.Error(ErrInvalidBookingState)
+		return
+	}
+
+	if err != nil {
+		h.logger.Error("Failed to confirm booking", "error", err)
+		c.Error(ErrInternalServer)
+		return
+	}
+
+	c.JSON(http.StatusNoContent, gin.H{})
+}
+
+func (h *BookingController) RejectBooking(c *gin.Context) {
+	var rejectDTO RejectBookingDTO
+
+	if !BindAndValidate(c, &rejectDTO) {
+		return
+	}
+
+	err := h.updateBookingStatusService.UpdateBooking(rejectDTO.BookingID, domain.Rejected)
 
 	if err != nil && errors.Is(err, domain.ErrBookingNotFound) {
 		c.Error(ErrBookingNotFound)
