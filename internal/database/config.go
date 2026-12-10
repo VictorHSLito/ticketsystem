@@ -1,24 +1,26 @@
 package database
 
 import (
+	"fmt"
 	"os"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-func CreateDatabaseConnection() *gorm.DB {
+func CreateDatabaseConnection() (*gorm.DB, error) {
 	user := os.Getenv("POSTGRES_USER")
 	password := os.Getenv("POSTGRES_PASSWORD")
 	dbName := os.Getenv("POSTGRES_DB")
 
-	dsn := "host=localhost user=" + user + " password=" + password + " dbname=" + dbName + " port=5432 sslmode=disable"
+	dsn := fmt.Sprintf("host=localhost user=%s password=%s dbname=%s port=5432 sslmode=disable",
+		user, password, dbName)
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
-		panic("Error trying to connect to database...")
+		return nil, fmt.Errorf("open postgres connection: %w", err)
 	}
 
-	return db
+	return db, nil
 }
 
 func Paginate(page, pageSize int) func(db *gorm.DB) *gorm.DB {

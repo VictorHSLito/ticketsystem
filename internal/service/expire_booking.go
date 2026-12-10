@@ -1,24 +1,46 @@
 package service
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 )
 
+const bookingMessageType = "booking"
+
+var (
+	ErrUnsupportedMessageType = errors.New("unsupported message type")
+	ErrInvalidBookingID       = errors.New("invalid bookingId")
+)
+
+type bookingExpirer interface {
+	FindByID(bookingID uint) (*domain.Booking, error)
+	Update(booking *domain.Booking) error
+}
+
+type seatExpirer interface {
+	FindAll(seatIDs []uint) ([]*domain.Seat, error)
+	UpdateAll(seats []*domain.Seat) error
+}
+
+type ticketReader interface {
+	FindTicketsByBookingID(bookingID uint) ([]*domain.Ticket, error)
+}
+
 type ExpireBookingService struct {
-	bookings repository.BookingRepository
-	seats    repository.SeatsRepository
-	tickets  repository.TicketRepository
+	bookings bookingExpirer
+	seats    seatExpirer
+	tickets  ticketReader
 	logger   *slog.Logger
 }
 
 func NewExpireBookingService(
-	bookings repository.BookingRepository,
-	seats repository.SeatsRepository,
-	tickets repository.TicketRepository,
+	bookings bookingExpirer,
+	seats seatExpirer,
+	tickets ticketReader,
 	logger *slog.Logger,
 ) *ExpireBookingService {
 	return &ExpireBookingService{
@@ -29,15 +51,32 @@ func NewExpireBookingService(
 	}
 }
 
+func (s *ExpireBookingService) HandleMessage(_ context.Context, msg *Message) error {
+	if msg.Type != bookingMessageType {
+		return fmt.Errorf("%w: %q", ErrUnsupportedMessageType, msg.Type)
+	}
+
+	rawID, ok := msg.Payload["bookingId"].(float64)
+	if !ok {
+		return ErrInvalidBookingID
+	}
+
+	s.ExpireBookings(int(rawID))
+	return nil
+}
+
 func (s *ExpireBookingService) ExpireBookings(id int) {
+	s.logger.Info("Processing booking", "bookingID", id)
+
 	booking, err := s.findBooking(uint(id))
 	if err != nil {
 		return
 	}
 
 	s.expireBooking(booking)
-
 	s.turnSeatsAvailable(uint(id))
+
+	s.logger.Info("Booking processed", "bookingID", id)
 }
 
 func (s *ExpireBookingService) findBooking(bookingID uint) (*domain.Booking, error) {
@@ -57,17 +96,22 @@ func (s *ExpireBookingService) expireBooking(booking *domain.Booking) {
 		booking.BookingStatus = domain.Expired
 	}
 
-	s.bookings.Update(booking)
+	if err := s.bookings.Update(booking); err != nil {
+		s.logger.Error("Failed to update booking status", "error", err, "bookingID", booking.ID)
+	}
 }
 
 func (s *ExpireBookingService) turnSeatsAvailable(bookingID uint) {
 	seatsIDs := s.findSeats(bookingID)
-
 	if len(seatsIDs) == 0 {
 		return
 	}
 
-	seats := s.seats.FindAll(seatsIDs)
+	seats, err := s.seats.FindAll(seatsIDs)
+	if err != nil {
+		s.logger.Error("Failed to load seats", "error", err, "bookingID", bookingID)
+		return
+	}
 
 	for _, seat := range seats {
 		if seat.SeatStatus == domain.StatusBooked {
@@ -75,7 +119,9 @@ func (s *ExpireBookingService) turnSeatsAvailable(bookingID uint) {
 		}
 	}
 
-	s.seats.UpdateAll(seats)
+	if err := s.seats.UpdateAll(seats); err != nil {
+		s.logger.Error("Failed to release seats", "error", err, "bookingID", bookingID)
+	}
 }
 
 func (s *ExpireBookingService) findSeats(bookingID uint) []uint {

@@ -5,19 +5,31 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 )
 
+type bookingCreator interface {
+	FindByID(bookingID uint) (*domain.Booking, error)
+	CreateBookingTx(booking *domain.Booking, tickets []domain.Ticket, seatIDs []uint) error
+}
+
+type userChecker interface {
+	GetByID(userID uint) (*domain.User, error)
+}
+
+type eventReader interface {
+	GetByID(eventID uint) (*domain.Event, error)
+}
+
 type BookingService struct {
-	bookings repository.BookingRepository
-	users    repository.UserRepository
-	events   repository.EventRepository
+	bookings bookingCreator
+	users    userChecker
+	events   eventReader
 }
 
 func NewBookingService(
-	bookings repository.BookingRepository,
-	users repository.UserRepository,
-	events repository.EventRepository,
+	bookings bookingCreator,
+	users userChecker,
+	events eventReader,
 ) *BookingService {
 	return &BookingService{
 		bookings: bookings,

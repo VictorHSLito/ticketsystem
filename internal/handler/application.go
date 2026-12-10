@@ -1,13 +1,11 @@
 package handler
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/victorhslito/ticketsystem/internal/domain"
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
@@ -34,27 +32,18 @@ func NewApplicationHandler(applicationService *service.ApplicationService, logge
 
 func (h *ApplicationHandler) CreateApplication(c *gin.Context) {
 	var createAppDTO CreateAppDTO
-
 	if !BindAndValidate(c, &createAppDTO) {
 		return
 	}
 
 	app, err := h.applicationService.CreateApplication(createAppDTO.Name, createAppDTO.Scopes)
 	if err != nil {
-		switch {
-		case errors.Is(err, domain.ErrInvalidScopes):
-			c.Error(ErrInvalidScopes)
-		case errors.Is(err, domain.ErrApplicationAlreadyExists):
-			c.Error(ErrAppAlreadyExists)
-		default:
-			h.logger.Error("failed to create application", "error", err)
-			c.Error(ErrInternalServer)
-		}
+		h.logger.Error("Failed to create application", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 
 	c.Header("Location", "/apps/"+strconv.FormatUint(uint64(app.ID), 10))
-
 	c.JSON(http.StatusCreated, CreateAppResponseDTO{
 		Name:         app.Name,
 		ClientID:     app.ClientID,

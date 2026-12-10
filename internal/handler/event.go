@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"errors"
 	"log/slog"
 	"math"
 	"net/http"
@@ -38,10 +37,23 @@ type SeatDTO struct {
 }
 
 type Pagination struct {
-	PageNumber int `json:"pageNumber"`
-	PageSize   int `json:"pageSize"`
-	TotalItems int `json:"totalItems"`
-	TotalPages int `json:"totalPages"`
+	PageNumber int   `json:"pageNumber"`
+	PageSize   int   `json:"pageSize"`
+	TotalItems int64 `json:"totalItems"`
+	TotalPages int   `json:"totalPages"`
+}
+
+func newPagination(page, pageSize int, totalElements int64) Pagination {
+	totalPages := 0
+	if pageSize > 0 {
+		totalPages = int(math.Ceil(float64(totalElements) / float64(pageSize)))
+	}
+	return Pagination{
+		PageNumber: page,
+		PageSize:   pageSize,
+		TotalItems: totalElements,
+		TotalPages: totalPages,
+	}
 }
 
 func NewEventHandler(s *service.EventService, logger *slog.Logger) *EventHandler {
@@ -56,14 +68,9 @@ func (h *EventHandler) CreateEvent(c *gin.Context) {
 	}
 
 	eventID, err := h.events.CreateEvent(eventDTO.Name, eventDTO.Description, eventDTO.EventSettings.NumberOfSeats)
-
-	if err != nil && errors.Is(err, domain.ErrEventAlreadyExists) {
-		c.Error(ErrEventAlreadyExists)
-		return
-	}
-
 	if err != nil {
-		c.Error(ErrInternalServer)
+		h.logger.Error("Failed to create event", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 
@@ -78,41 +85,29 @@ func (h *EventHandler) ListEvents(c *gin.Context) {
 
 	events, totalElements := h.events.ListEvents(page, pageSize)
 
-	totalPages := int(math.Ceil(float64(totalElements) / float64(pageSize)))
-
-	var eventDTO []EventsDTO
+	eventDTO := make([]EventsDTO, 0, len(events))
 	for _, event := range events {
 		eventDTO = append(eventDTO, EventsDTO{event.Name, event.Description})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data": eventDTO,
-		"pagination": Pagination{
-			PageNumber: page,
-			PageSize:   pageSize,
-			TotalItems: len(eventDTO),
-			TotalPages: totalPages,
-		},
+		"data":       eventDTO,
+		"pagination": newPagination(page, pageSize, totalElements),
 	})
 }
 
 func (h *EventHandler) GetByID(c *gin.Context) {
-	id := c.Param("id")
-	eventID, err := strconv.ParseUint(id, 10, 64)
+	eventID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		h.logger.Error("Could not parse eventID to uint", "error", err)
-		c.Error(ErrInternalServer)
-		return
-	}
-	event, err := h.events.GetByID(uint(eventID))
-
-	if err != nil && errors.Is(err, domain.ErrEventNotFound) {
+		h.logger.Error("Could not parse eventID", "error", err)
 		c.Error(ErrEventNotFound)
 		return
 	}
 
+	event, err := h.events.GetByID(uint(eventID))
 	if err != nil {
-		c.Error(ErrInternalServer)
+		h.logger.Error("Failed to fetch event", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 
@@ -120,11 +115,10 @@ func (h *EventHandler) GetByID(c *gin.Context) {
 }
 
 func (h *EventHandler) ListAllSeats(c *gin.Context) {
-	id := c.Param("id")
-	eventID, err := strconv.ParseUint(id, 10, 64)
+	eventID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		h.logger.Error("Could not parse eventID to uint", "error", err)
-		c.Error(ErrInternalServer)
+		h.logger.Error("Could not parse eventID", "error", err)
+		c.Error(ErrEventNotFound)
 		return
 	}
 
@@ -133,21 +127,17 @@ func (h *EventHandler) ListAllSeats(c *gin.Context) {
 
 	seats, totalElements := h.events.ListAllSeats(uint(eventID), page, pageSize)
 
-	totalPages := int(math.Ceil(float64(totalElements) / float64(pageSize)))
-	c.JSON(http.StatusOK, gin.H{"data": seats, "pagination": Pagination{
-		PageNumber: page,
-		PageSize:   pageSize,
-		TotalItems: len(seats),
-		TotalPages: totalPages,
-	}})
+	c.JSON(http.StatusOK, gin.H{
+		"data":       seats,
+		"pagination": newPagination(page, pageSize, totalElements),
+	})
 }
 
 func (h *EventHandler) ListSeatsByStatus(c *gin.Context) {
-	id := c.Param("id")
-	eventID, err := strconv.ParseUint(id, 10, 64)
+	eventID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		h.logger.Error("Could not parse eventID to uint", "error", err)
-		c.Error(ErrInternalServer)
+		h.logger.Error("Could not parse eventID", "error", err)
+		c.Error(ErrEventNotFound)
 		return
 	}
 

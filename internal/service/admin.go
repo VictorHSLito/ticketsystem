@@ -4,21 +4,28 @@ import (
 	"fmt"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
 
-type AdminService struct {
-	users repository.UserRepository
-	roles repository.RoleRepository
+type adminUserStore interface {
+	CountUsers() (int64, error)
+	Create(user *domain.User) (*domain.User, error)
 }
 
-func NewAdminService(users repository.UserRepository, roles repository.RoleRepository) *AdminService {
+type AdminService struct {
+	users adminUserStore
+	roles roleReader
+}
+
+func NewAdminService(users adminUserStore, roles roleReader) *AdminService {
 	return &AdminService{users: users, roles: roles}
 }
 
 func (s *AdminService) SetupAdminUser(username, password, email string) error {
-	userCount := s.users.CountUsers()
+	userCount, err := s.users.CountUsers()
+	if err != nil {
+		return fmt.Errorf("setup admin: %w", err)
+	}
 
 	if userCount > 0 {
 		return domain.ErrAdminSetupDisabled

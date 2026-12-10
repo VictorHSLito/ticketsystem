@@ -6,14 +6,21 @@ import (
 	"strings"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 )
 
-type EventService struct {
-	events repository.EventRepository
+type eventStore interface {
+	Create(event *domain.Event) (*domain.Event, error)
+	ListAll(page, pageSize int) ([]*domain.Event, int64)
+	GetByID(eventID uint) (*domain.Event, error)
+	ListAllSeats(eventID uint, page, pageSize int) ([]*domain.Seat, int64)
+	ListSeatsByStatus(eventID uint, seatStatus domain.SeatStatus) []*domain.Seat
 }
 
-func NewEventService(events repository.EventRepository) *EventService {
+type EventService struct {
+	events eventStore
+}
+
+func NewEventService(events eventStore) *EventService {
 	return &EventService{events: events}
 }
 

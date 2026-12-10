@@ -2,28 +2,26 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"strconv"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
+
 	"github.com/victorhslito/ticketsystem/internal/aws"
-	"github.com/victorhslito/ticketsystem/internal/handler"
 	"github.com/victorhslito/ticketsystem/internal/database"
 	"github.com/victorhslito/ticketsystem/internal/domain"
+	"github.com/victorhslito/ticketsystem/internal/handler"
 	"github.com/victorhslito/ticketsystem/internal/logger"
 	"github.com/victorhslito/ticketsystem/internal/middlewares"
-	"github.com/victorhslito/ticketsystem/internal/routes"
-
 	"github.com/victorhslito/ticketsystem/internal/repository"
+	"github.com/victorhslito/ticketsystem/internal/routes"
 	"github.com/victorhslito/ticketsystem/internal/service"
-
-	"github.com/aws/aws-sdk-go-v2/service/sqs"
 )
 
 type App struct {
@@ -33,12 +31,16 @@ type App struct {
 	QueueURL             string
 	SQSClient            *sqs.Client
 	ExpireBookingService *service.ExpireBookingService
+	Logger               *slog.Logger
 }
 
 func NewApp() (*App, error) {
 	ctx := context.Background()
 
 	loadDotenv()
+
+	apiLogger := logger.NewLogger()
+	slog.SetDefault(apiLogger)
 
 	privateKeyPath := os.Getenv("JWT_PRIVATE_KEY_PATH")
 	publicKeyPath := os.Getenv("JWT_PUBLIC_KEY_PATH")
@@ -52,22 +54,22 @@ func NewApp() (*App, error) {
 
 	signBytes, err := os.ReadFile(privateKeyPath)
 	if err != nil {
-		return nil, errors.New("error trying to read private key")
+		return nil, fmt.Errorf("read private key at %q: %w", privateKeyPath, err)
 	}
 
 	signKey, err := jwt.ParseRSAPrivateKeyFromPEM(signBytes)
 	if err != nil {
-		return nil, errors.New("error trying to convert private key")
+		return nil, fmt.Errorf("parse RSA private key: %w", err)
 	}
 
 	verifyBytes, err := os.ReadFile(publicKeyPath)
 	if err != nil {
-		return nil, errors.New("error trying to read public key")
+		return nil, fmt.Errorf("read public key at %q: %w", publicKeyPath, err)
 	}
 
 	publicKey, err := jwt.ParseRSAPublicKeyFromPEM(verifyBytes)
 	if err != nil {
-		return nil, errors.New("error trying to convert public key")
+		return nil, fmt.Errorf("parse RSA public key: %w", err)
 	}
 
 	queueName := os.Getenv("AWS_SQS_NAME")
@@ -75,19 +77,20 @@ func NewApp() (*App, error) {
 	cfg := aws.LoadFromEnv()
 	sqsClient, err := aws.NewSQSClient(ctx, cfg)
 	if err != nil {
-		log.Printf("[ERROR] - Error trying to connect in AWS SQS: %v", err)
-		return nil, errors.New("verify if credentials are correct")
+		return nil, fmt.Errorf("connect to AWS SQS: %w", err)
 	}
 
 	queueManager := aws.NewQueueManager(sqsClient)
 	queueURL, err := queueManager.GetQueueUrl(ctx, queueName)
 	if err != nil {
-		log.Printf("[ERROR] - Failed to read Queue URL: %v", err)
-		return nil, errors.New("verify queue credentials")
+		return nil, fmt.Errorf("get queue URL for %q: %w", queueName, err)
 	}
-	log.Println("[INFO] - Queue Manager Connected on Queue URL: ", queueURL)
+	apiLogger.Info("Queue Manager connected", "queueURL", queueURL)
 
-	db := database.CreateDatabaseConnection()
+	db, err := database.CreateDatabaseConnection()
+	if err != nil {
+		return nil, fmt.Errorf("connect to database: %w", err)
+	}
 	if err := db.AutoMigrate(
 		&domain.Event{},
 		&domain.Seat{},
@@ -105,8 +108,6 @@ func NewApp() (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to initiate seed: %w", err)
 	}
-
-	apiLogger := logger.NewLogger()
 
 	userRepository := repository.NewUserRepository(db)
 	eventRepository := repository.NewEventRepository(db)
@@ -153,6 +154,7 @@ func NewApp() (*App, error) {
 		QueueURL:             queueURL,
 		SQSClient:            sqsClient,
 		ExpireBookingService: expireBookingService,
+		Logger:               apiLogger,
 	}, nil
 }
 
@@ -167,6 +169,6 @@ func loadDotenv() {
 	}
 
 	if err := godotenv.Load(path); err != nil {
-		log.Printf("[WARN] - could not load dotenv file %q: %v", path, err)
+		fmt.Fprintf(os.Stderr, "[WARN] could not load dotenv file %q: %v\n", path, err)
 	}
 }

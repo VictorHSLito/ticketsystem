@@ -1,12 +1,10 @@
 package handler
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/victorhslito/ticketsystem/internal/domain"
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
@@ -16,9 +14,9 @@ type AdminHandler struct {
 }
 
 type CreateAdminRequestDTO struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
-	Email    string `json:"email" binding:"required"`
+	Username string `json:"username" binding:"required,min=3,max=64"`
+	Password string `json:"password" binding:"required,min=8,max=72"`
+	Email    string `json:"email" binding:"required,email"`
 }
 
 func NewAdminHandler(adminService *service.AdminService, logger *slog.Logger) *AdminHandler {
@@ -27,21 +25,15 @@ func NewAdminHandler(adminService *service.AdminService, logger *slog.Logger) *A
 
 func (h *AdminHandler) CreateAdmin(c *gin.Context) {
 	var createAdminDTO CreateAdminRequestDTO
-
 	if !BindAndValidate(c, &createAdminDTO) {
 		return
 	}
 
-	err := h.adminService.SetupAdminUser(createAdminDTO.Username, createAdminDTO.Password, createAdminDTO.Email)
-	if err != nil && errors.Is(err, domain.ErrAdminSetupDisabled) {
-		c.Error(ErrAdminSetupDisabled)
+	if err := h.adminService.SetupAdminUser(createAdminDTO.Username, createAdminDTO.Password, createAdminDTO.Email); err != nil {
+		h.logger.Error("Failed to setup admin", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 
-	if err != nil {
-		c.Error(ErrInternalServer)
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{})
+	c.JSON(http.StatusCreated, gin.H{"message": "Admin created!"})
 }
