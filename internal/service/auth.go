@@ -56,8 +56,8 @@ func NewAuthService(
 func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessTokenResponseDTO, error) {
 	user, err := s.users.FindByUsername(username)
 	if err != nil {
-		s.logger.Info("User not found")
-		return nil, domain.ErrUserNotFound
+		s.logger.Info("User not found", "username", username)
+		return nil, fmt.Errorf("generate password token: %w", domain.ErrInvalidCredentials)
 	}
 
 	err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password))

@@ -9,7 +9,7 @@ import (
 
 type bookingStatusUpdater interface {
 	FindByID(bookingID uint) (*domain.Booking, error)
-	Update(booking *domain.Booking)
+	Update(booking *domain.Booking) error
 }
 
 type UpdateBookingStatusService struct {
@@ -36,6 +36,8 @@ func (s *UpdateBookingStatusService) UpdateBooking(bookingID uint, bookingStatus
 	}
 
 	booking.BookingStatus = bookingStatus
-	s.bookings.Update(booking)
+	if err := s.bookings.Update(booking); err != nil {
+		return fmt.Errorf("update booking status: %w", err)
+	}
 	return nil
 }

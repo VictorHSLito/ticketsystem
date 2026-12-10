@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"fmt"
+
 	"github.com/victorhslito/ticketsystem/internal/domain"
 	"gorm.io/gorm"
 )
@@ -44,6 +46,9 @@ func (r *BookingRepo) CreateBookingTx(booking *domain.Booking, tickets []domain.
 	})
 }
 
-func (r *BookingRepo) Update(booking *domain.Booking) {
-	r.db.Save(booking)
+func (r *BookingRepo) Update(booking *domain.Booking) error {
+	if err := r.db.Save(booking).Error; err != nil {
+		return fmt.Errorf("update booking: %w", err)
+	}
+	return nil
 }

@@ -9,12 +9,12 @@ import (
 
 type bookingExpirer interface {
 	FindByID(bookingID uint) (*domain.Booking, error)
-	Update(booking *domain.Booking)
+	Update(booking *domain.Booking) error
 }
 
 type seatExpirer interface {
-	FindAll(seatIDs []uint) []*domain.Seat
-	UpdateAll(seats []*domain.Seat)
+	FindAll(seatIDs []uint) ([]*domain.Seat, error)
+	UpdateAll(seats []*domain.Seat) error
 }
 
 type ticketReader interface {
@@ -70,17 +70,22 @@ func (s *ExpireBookingService) expireBooking(booking *domain.Booking) {
 		booking.BookingStatus = domain.Expired
 	}
 
-	s.bookings.Update(booking)
+	if err := s.bookings.Update(booking); err != nil {
+		s.logger.Error("Failed to update booking status", "error", err, "bookingID", booking.ID)
+	}
 }
 
 func (s *ExpireBookingService) turnSeatsAvailable(bookingID uint) {
 	seatsIDs := s.findSeats(bookingID)
-
 	if len(seatsIDs) == 0 {
 		return
 	}
 
-	seats := s.seats.FindAll(seatsIDs)
+	seats, err := s.seats.FindAll(seatsIDs)
+	if err != nil {
+		s.logger.Error("Failed to load seats", "error", err, "bookingID", bookingID)
+		return
+	}
 
 	for _, seat := range seats {
 		if seat.SeatStatus == domain.StatusBooked {
@@ -88,7 +93,9 @@ func (s *ExpireBookingService) turnSeatsAvailable(bookingID uint) {
 		}
 	}
 
-	s.seats.UpdateAll(seats)
+	if err := s.seats.UpdateAll(seats); err != nil {
+		s.logger.Error("Failed to release seats", "error", err, "bookingID", bookingID)
+	}
 }
 
 func (s *ExpireBookingService) findSeats(bookingID uint) []uint {

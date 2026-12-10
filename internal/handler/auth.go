@@ -1,12 +1,10 @@
 package handler
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/victorhslito/ticketsystem/internal/domain"
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
@@ -36,37 +34,31 @@ func NewAuthHandler(authService *service.AuthService, logger *slog.Logger) *Auth
 
 func (h *AuthHandler) GenerateToken(c *gin.Context) {
 	var loginRequest LoginRequestDTO
-
 	if !BindAndValidate(c, &loginRequest) {
 		return
 	}
 
+	var (
+		token *service.AccessTokenResponseDTO
+		err   error
+	)
+
 	switch loginRequest.GrantType {
 	case GrantPassword:
-		token, err := h.authService.GeneratePasswordToken(loginRequest.Username, loginRequest.Password)
-		if err != nil && errors.Is(err, domain.ErrUserNotFound) || errors.Is(err, domain.ErrInvalidCredentials) {
-			c.Error(ErrInvalidCredentials)
-			return
-		}
-
-		if err != nil {
-			c.Error(ErrInternalServer)
-			return
-		}
-
-		c.JSON(http.StatusOK, token)
-
+		token, err = h.authService.GeneratePasswordToken(loginRequest.Username, loginRequest.Password)
 	case GrantClientCredentials:
-		token, err := h.authService.GenerateClientCredentialsToken(loginRequest.ClientID, loginRequest.ClientSecret)
-		if err != nil && errors.Is(err, domain.ErrInvalidCredentials) {
-			c.Error(ErrInvalidCredentials)
-		}
-
-		c.JSON(http.StatusOK, token)
-
+		token, err = h.authService.GenerateClientCredentialsToken(loginRequest.ClientID, loginRequest.ClientSecret)
 	default:
-		h.logger.Info("unsupported grant type")
-		c.Error(ErrInternalServer)
+		h.logger.Info("unsupported grant type", "grant_type", loginRequest.GrantType)
+		c.Error(ErrInvalidCredentials)
 		return
 	}
+
+	if err != nil {
+		h.logger.Info("Failed to generate token", "error", err)
+		c.Error(MapDomainError(err))
+		return
+	}
+
+	c.JSON(http.StatusOK, token)
 }

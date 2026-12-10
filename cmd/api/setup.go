@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -52,22 +51,22 @@ func NewApp() (*App, error) {
 
 	signBytes, err := os.ReadFile(privateKeyPath)
 	if err != nil {
-		return nil, errors.New("error trying to read private key")
+		return nil, fmt.Errorf("read private key at %q: %w", privateKeyPath, err)
 	}
 
 	signKey, err := jwt.ParseRSAPrivateKeyFromPEM(signBytes)
 	if err != nil {
-		return nil, errors.New("error trying to convert private key")
+		return nil, fmt.Errorf("parse RSA private key: %w", err)
 	}
 
 	verifyBytes, err := os.ReadFile(publicKeyPath)
 	if err != nil {
-		return nil, errors.New("error trying to read public key")
+		return nil, fmt.Errorf("read public key at %q: %w", publicKeyPath, err)
 	}
 
 	publicKey, err := jwt.ParseRSAPublicKeyFromPEM(verifyBytes)
 	if err != nil {
-		return nil, errors.New("error trying to convert public key")
+		return nil, fmt.Errorf("parse RSA public key: %w", err)
 	}
 
 	queueName := os.Getenv("AWS_SQS_NAME")
@@ -75,19 +74,20 @@ func NewApp() (*App, error) {
 	cfg := aws.LoadFromEnv()
 	sqsClient, err := aws.NewSQSClient(ctx, cfg)
 	if err != nil {
-		log.Printf("[ERROR] - Error trying to connect in AWS SQS: %v", err)
-		return nil, errors.New("verify if credentials are correct")
+		return nil, fmt.Errorf("connect to AWS SQS: %w", err)
 	}
 
 	queueManager := aws.NewQueueManager(sqsClient)
 	queueURL, err := queueManager.GetQueueUrl(ctx, queueName)
 	if err != nil {
-		log.Printf("[ERROR] - Failed to read Queue URL: %v", err)
-		return nil, errors.New("verify queue credentials")
+		return nil, fmt.Errorf("get queue URL for %q: %w", queueName, err)
 	}
 	log.Println("[INFO] - Queue Manager Connected on Queue URL: ", queueURL)
 
-	db := database.CreateDatabaseConnection()
+	db, err := database.CreateDatabaseConnection()
+	if err != nil {
+		return nil, fmt.Errorf("connect to database: %w", err)
+	}
 	if err := db.AutoMigrate(
 		&domain.Event{},
 		&domain.Seat{},

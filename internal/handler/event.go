@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"errors"
 	"log/slog"
 	"math"
 	"net/http"
@@ -56,14 +55,9 @@ func (h *EventHandler) CreateEvent(c *gin.Context) {
 	}
 
 	eventID, err := h.events.CreateEvent(eventDTO.Name, eventDTO.Description, eventDTO.EventSettings.NumberOfSeats)
-
-	if err != nil && errors.Is(err, domain.ErrEventAlreadyExists) {
-		c.Error(ErrEventAlreadyExists)
-		return
-	}
-
 	if err != nil {
-		c.Error(ErrInternalServer)
+		h.logger.Error("Failed to create event", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 
@@ -97,22 +91,17 @@ func (h *EventHandler) ListEvents(c *gin.Context) {
 }
 
 func (h *EventHandler) GetByID(c *gin.Context) {
-	id := c.Param("id")
-	eventID, err := strconv.ParseUint(id, 10, 64)
+	eventID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		h.logger.Error("Could not parse eventID to uint", "error", err)
-		c.Error(ErrInternalServer)
-		return
-	}
-	event, err := h.events.GetByID(uint(eventID))
-
-	if err != nil && errors.Is(err, domain.ErrEventNotFound) {
+		h.logger.Error("Could not parse eventID", "error", err)
 		c.Error(ErrEventNotFound)
 		return
 	}
 
+	event, err := h.events.GetByID(uint(eventID))
 	if err != nil {
-		c.Error(ErrInternalServer)
+		h.logger.Error("Failed to fetch event", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 
@@ -120,11 +109,10 @@ func (h *EventHandler) GetByID(c *gin.Context) {
 }
 
 func (h *EventHandler) ListAllSeats(c *gin.Context) {
-	id := c.Param("id")
-	eventID, err := strconv.ParseUint(id, 10, 64)
+	eventID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		h.logger.Error("Could not parse eventID to uint", "error", err)
-		c.Error(ErrInternalServer)
+		h.logger.Error("Could not parse eventID", "error", err)
+		c.Error(ErrEventNotFound)
 		return
 	}
 
@@ -143,11 +131,10 @@ func (h *EventHandler) ListAllSeats(c *gin.Context) {
 }
 
 func (h *EventHandler) ListSeatsByStatus(c *gin.Context) {
-	id := c.Param("id")
-	eventID, err := strconv.ParseUint(id, 10, 64)
+	eventID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		h.logger.Error("Could not parse eventID to uint", "error", err)
-		c.Error(ErrInternalServer)
+		h.logger.Error("Could not parse eventID", "error", err)
+		c.Error(ErrEventNotFound)
 		return
 	}
 

@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"fmt"
+
 	"github.com/victorhslito/ticketsystem/internal/domain"
 	"gorm.io/gorm"
 )
@@ -13,24 +15,30 @@ func NewSeatsRepository(db *gorm.DB) *SeatsRepo {
 	return &SeatsRepo{db: db}
 }
 
-func (r *SeatsRepo) FindAll(seatsID []uint) []*domain.Seat {
-	var seats []*domain.Seat
-
+func (r *SeatsRepo) FindAll(seatsID []uint) ([]*domain.Seat, error) {
 	if len(seatsID) == 0 {
-		return nil
+		return nil, nil
 	}
 
-	r.db.Where("id IN ?", seatsID).Find(&seats)
-
-	return seats
+	var seats []*domain.Seat
+	if err := r.db.Where("id IN ?", seatsID).Find(&seats).Error; err != nil {
+		return nil, fmt.Errorf("find seats: %w", err)
+	}
+	return seats, nil
 }
 
-func (r *SeatsRepo) Update(seat *domain.Seat) {
-	r.db.Save(seat)
+func (r *SeatsRepo) Update(seat *domain.Seat) error {
+	if err := r.db.Save(seat).Error; err != nil {
+		return fmt.Errorf("update seat: %w", err)
+	}
+	return nil
 }
 
-func (r *SeatsRepo) UpdateAll(seats []*domain.Seat) {
+func (r *SeatsRepo) UpdateAll(seats []*domain.Seat) error {
 	for _, seat := range seats {
-		r.db.Save(seat)
+		if err := r.db.Save(seat).Error; err != nil {
+			return fmt.Errorf("update seat %d: %w", seat.ID, err)
+		}
 	}
+	return nil
 }

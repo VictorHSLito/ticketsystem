@@ -16,12 +16,12 @@ func NewUserRepository(db *gorm.DB) *UserRepo {
 	return &UserRepo{db: db}
 }
 
-func (r *UserRepo) CountUsers() int64 {
+func (r *UserRepo) CountUsers() (int64, error) {
 	var count int64
-
-	r.db.Model(&domain.User{}).Count(&count)
-
-	return count
+	if err := r.db.Model(&domain.User{}).Count(&count).Error; err != nil {
+		return 0, fmt.Errorf("count users: %w", err)
+	}
+	return count, nil
 }
 
 func (r *UserRepo) GetByID(userID uint) (*domain.User, error) {

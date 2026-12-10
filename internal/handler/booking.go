@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -38,47 +37,33 @@ func NewBookingHandler(
 	updateBookingStatusService *service.UpdateBookingStatusService,
 	logger *slog.Logger,
 ) *BookingHandler {
-	return &BookingHandler{bookingService: bookingService, queueService: queueService, updateBookingStatusService: updateBookingStatusService, logger: logger.With("component", "booking_handler")}
+	return &BookingHandler{
+		bookingService:             bookingService,
+		queueService:               queueService,
+		updateBookingStatusService: updateBookingStatusService,
+		logger:                     logger.With("component", "booking_handler"),
+	}
 }
 
 func (h *BookingHandler) CreateBooking(c *gin.Context) {
 	var bookingDTO CreateBookingDTO
-
 	if !BindAndValidate(c, &bookingDTO) {
 		return
 	}
 
 	booking, err := h.bookingService.CreateBooking(bookingDTO.UserID, bookingDTO.EventID, bookingDTO.Seats)
-
-	if err != nil && errors.Is(err, domain.ErrSeatAlreadyBooked) {
-		c.Error(ErrSeatAlreadyBooked)
-		return
-	}
-
-	if err != nil && errors.Is(err, domain.ErrSeatNotFound) {
-		c.Error(ErrSeatNotFound)
-		return
-	}
-
-	if err != nil && errors.Is(err, domain.ErrUserNotFound) {
-		c.Error(ErrUserNotFound)
-		return
-	}
-
-	if err != nil && errors.Is(err, domain.ErrEventNotFound) {
-		c.Error(ErrEventNotFound)
-		return
-	}
-
 	if err != nil {
-		h.logger.Error("Failed to process booking", "error", err)
-		c.Error(ErrInternalServer)
+		h.logger.Error("Failed to create booking", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 
-	_, err = h.queueService.SendMessage(c.Request.Context(), &service.Message{Payload: map[string]any{
-		"bookingId": booking.ID,
-	}, Type: "booking"}, 10)
+	_, err = h.queueService.SendMessage(c.Request.Context(), &service.Message{
+		Type: "booking",
+		Payload: map[string]any{
+			"bookingId": booking.ID,
+		},
+	}, 10)
 	if err != nil {
 		h.logger.Error("Failed to send message", "error", err)
 		c.Error(ErrInternalServer)
@@ -93,24 +78,17 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 }
 
 func (h *BookingHandler) GetByID(c *gin.Context) {
-	idStr := c.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 64)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		h.logger.Error("Failed to convert id", "error", err)
-		c.Error(ErrInternalServer)
-		return
-	}
-
-	booking, err := h.bookingService.FindByID(uint(id))
-
-	if err != nil && errors.Is(err, domain.ErrBookingNotFound) {
+		h.logger.Error("Failed to parse booking id", "error", err)
 		c.Error(ErrBookingNotFound)
 		return
 	}
 
+	booking, err := h.bookingService.FindByID(uint(id))
 	if err != nil {
-		h.logger.Error("Failed to list bookings", "error", err)
-		c.Error(ErrInternalServer)
+		h.logger.Error("Failed to fetch booking", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 
@@ -119,26 +97,13 @@ func (h *BookingHandler) GetByID(c *gin.Context) {
 
 func (h *BookingHandler) ConfirmBooking(c *gin.Context) {
 	var confirmDTO ConfirmBookingDTO
-
 	if !BindAndValidate(c, &confirmDTO) {
 		return
 	}
 
-	err := h.updateBookingStatusService.UpdateBooking(confirmDTO.BookingID, domain.Confirmed)
-
-	if err != nil && errors.Is(err, domain.ErrBookingNotFound) {
-		c.Error(ErrBookingNotFound)
-		return
-	}
-
-	if err != nil && errors.Is(err, domain.ErrBookingInvalidState) {
-		c.Error(ErrInvalidBookingState)
-		return
-	}
-
-	if err != nil {
+	if err := h.updateBookingStatusService.UpdateBooking(confirmDTO.BookingID, domain.Confirmed); err != nil {
 		h.logger.Error("Failed to confirm booking", "error", err)
-		c.Error(ErrInternalServer)
+		c.Error(MapDomainError(err))
 		return
 	}
 
@@ -147,26 +112,13 @@ func (h *BookingHandler) ConfirmBooking(c *gin.Context) {
 
 func (h *BookingHandler) RejectBooking(c *gin.Context) {
 	var rejectDTO RejectBookingDTO
-
 	if !BindAndValidate(c, &rejectDTO) {
 		return
 	}
 
-	err := h.updateBookingStatusService.UpdateBooking(rejectDTO.BookingID, domain.Rejected)
-
-	if err != nil && errors.Is(err, domain.ErrBookingNotFound) {
-		c.Error(ErrBookingNotFound)
-		return
-	}
-
-	if err != nil && errors.Is(err, domain.ErrBookingInvalidState) {
-		c.Error(ErrInvalidBookingState)
-		return
-	}
-
-	if err != nil {
-		h.logger.Error("Failed to confirm booking", "error", err)
-		c.Error(ErrInternalServer)
+	if err := h.updateBookingStatusService.UpdateBooking(rejectDTO.BookingID, domain.Rejected); err != nil {
+		h.logger.Error("Failed to reject booking", "error", err)
+		c.Error(MapDomainError(err))
 		return
 	}
 

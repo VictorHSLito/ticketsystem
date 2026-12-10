@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"github.com/victorhslito/ticketsystem/internal/domain"
 )
 
 type InvalidParam struct {
@@ -45,6 +46,33 @@ var (
 	ErrForbidden           = &ApiError{Status: http.StatusForbidden, Type: "about:blank", Title: "Forbidden", Detail: "You don't have enough permissions to realize this operation"}
 )
 
+var domainErrorMap = map[error]*ApiError{
+	domain.ErrUserNotFound:               ErrUserNotFound,
+	domain.ErrUserAlreadyExists:          ErrUserAlreadyExists,
+	domain.ErrEventNotFound:              ErrEventNotFound,
+	domain.ErrEventAlreadyExists:         ErrEventAlreadyExists,
+	domain.ErrBookingNotFound:            ErrBookingNotFound,
+	domain.ErrBookingInvalidState:        ErrInvalidBookingState,
+	domain.ErrSeatNotFound:               ErrSeatNotFound,
+	domain.ErrSeatAlreadyBooked:          ErrSeatAlreadyBooked,
+	domain.ErrSeatNotValidOrNotAvailable: ErrSeatNotFound,
+	domain.ErrSeatsNotAvailable:          ErrSeatNotFound,
+	domain.ErrAdminSetupDisabled:         ErrAdminSetupDisabled,
+	domain.ErrApplicationAlreadyExists:   ErrAppAlreadyExists,
+	domain.ErrApplicationNotFound:        ErrInvalidCredentials,
+	domain.ErrInvalidScopes:              ErrInvalidScopes,
+	domain.ErrInvalidCredentials:         ErrInvalidCredentials,
+}
+
+func MapDomainError(err error) *ApiError {
+	for sentinel, apiErr := range domainErrorMap {
+		if errors.Is(err, sentinel) {
+			return apiErr
+		}
+	}
+	return ErrInternalServer
+}
+
 func ErrorHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Next()
@@ -55,7 +83,8 @@ func ErrorHandler() gin.HandlerFunc {
 
 		err := c.Errors.Last().Err
 
-		if apiError, ok := errors.AsType[*ApiError](err); ok {
+		var apiError *ApiError
+		if errors.As(err, &apiError) {
 			c.JSON(apiError.Status, gin.H{
 				"type":           apiError.Type,
 				"title":          apiError.Title,
@@ -78,42 +107,43 @@ func ErrorHandler() gin.HandlerFunc {
 }
 
 func BindAndValidate(c *gin.Context, obj any) bool {
-	if err := c.ShouldBindJSON(obj); err != nil {
-		var validationErrs validator.ValidationErrors
-		if errors.As(err, &validationErrs) {
-			var invalidParams []InvalidParam
+	err := c.ShouldBindJSON(obj)
+	if err == nil {
+		return true
+	}
 
-			for _, e := range validationErrs {
-				invalidParams = append(invalidParams, InvalidParam{
-					Name:   e.Field(),
-					Reason: getReasonField(e),
-				})
-			}
-
-			c.Error(&ApiError{
-				Status:        http.StatusBadRequest,
-				Title:         "Validation Error",
-				Type:          "about:blank",
-				Detail:        "The request contain invalid fields",
-				Instance:      c.Request.RequestURI,
-				InvalidParams: invalidParams,
+	var validationErrs validator.ValidationErrors
+	if errors.As(err, &validationErrs) {
+		invalidParams := make([]InvalidParam, 0, len(validationErrs))
+		for _, e := range validationErrs {
+			invalidParams = append(invalidParams, InvalidParam{
+				Name:   e.Field(),
+				Reason: reasonFor(e),
 			})
-
-			return false
 		}
 
 		c.Error(&ApiError{
-			Status: http.StatusBadRequest,
-			Type:   "about:blank",
-			Title:  "Malformed JSON",
-			Detail: err.Error(), Instance: c.Request.RequestURI,
+			Status:        http.StatusBadRequest,
+			Title:         "Validation Error",
+			Type:          "about:blank",
+			Detail:        "The request contain invalid fields",
+			Instance:      c.Request.RequestURI,
+			InvalidParams: invalidParams,
 		})
-
+		return false
 	}
-	return true
+
+	c.Error(&ApiError{
+		Status:   http.StatusBadRequest,
+		Type:     "about:blank",
+		Title:    "Malformed JSON",
+		Detail:   err.Error(),
+		Instance: c.Request.RequestURI,
+	})
+	return false
 }
 
-func getReasonField(e validator.FieldError) string {
+func reasonFor(e validator.FieldError) string {
 	switch e.Tag() {
 	case "required":
 		return "This field is required"
