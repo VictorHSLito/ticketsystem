@@ -1,10 +1,19 @@
 package service
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
+)
+
+const bookingMessageType = "booking"
+
+var (
+	ErrUnsupportedMessageType = errors.New("unsupported message type")
+	ErrInvalidBookingID       = errors.New("invalid bookingId")
 )
 
 type bookingExpirer interface {
@@ -42,15 +51,32 @@ func NewExpireBookingService(
 	}
 }
 
+func (s *ExpireBookingService) HandleMessage(_ context.Context, msg *Message) error {
+	if msg.Type != bookingMessageType {
+		return fmt.Errorf("%w: %q", ErrUnsupportedMessageType, msg.Type)
+	}
+
+	rawID, ok := msg.Payload["bookingId"].(float64)
+	if !ok {
+		return ErrInvalidBookingID
+	}
+
+	s.ExpireBookings(int(rawID))
+	return nil
+}
+
 func (s *ExpireBookingService) ExpireBookings(id int) {
+	s.logger.Info("Processing booking", "bookingID", id)
+
 	booking, err := s.findBooking(uint(id))
 	if err != nil {
 		return
 	}
 
 	s.expireBooking(booking)
-
 	s.turnSeatsAvailable(uint(id))
+
+	s.logger.Info("Booking processed", "bookingID", id)
 }
 
 func (s *ExpireBookingService) findBooking(bookingID uint) (*domain.Booking, error) {
