@@ -14,8 +14,8 @@ type AdminHandler struct {
 }
 
 type CreateAdminRequestDTO struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	Username string `json:"username" binding:"required,min=3,max=64"`
+	Password string `json:"password" binding:"required,min=8,max=72"`
 	Email    string `json:"email" binding:"required,email"`
 }
 

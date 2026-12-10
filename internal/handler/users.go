@@ -15,9 +15,9 @@ type UserHandler struct {
 }
 
 type CreateUserDTO struct {
-	Username string `json:"username" binding:"required"`
+	Username string `json:"username" binding:"required,min=3,max=64"`
 	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required"`
+	Password string `json:"password" binding:"required,min=8,max=72"`
 }
 
 func NewUserHandler(s *service.UserService, logger *slog.Logger) *UserHandler {

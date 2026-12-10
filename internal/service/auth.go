@@ -2,7 +2,6 @@ package service
 
 import (
 	"crypto/rsa"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -60,80 +59,72 @@ func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessT
 		return nil, fmt.Errorf("generate password token: %w", domain.ErrInvalidCredentials)
 	}
 
-	err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password))
-	if err != nil {
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
 		s.logger.Info("Passwords don't match")
 		return nil, fmt.Errorf("generate password token: %w", domain.ErrInvalidCredentials)
 	}
 
-	issuedAt := jwt.NewNumericDate(time.Now())
-
-	t := jwt.New(jwt.GetSigningMethod(jwt.SigningMethodRS256.Name))
-
-	scopes := make([]string, 0)
-
+	scopes := make([]string, 0, len(user.Role.Scopes))
 	for _, scope := range user.Role.Scopes {
 		scopes = append(scopes, scope.Name)
 	}
 
-	t.Claims = &auth.CustomClaims{
-		TokenType: auth.User,
-		Roles:     []string{user.Role.Name},
-		Scopes:    scopes,
-		Email:     user.Email,
-		UserId:    user.ID,
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    "ticketsystem",
-			Subject:   username,
-			IssuedAt:  issuedAt,
-			ExpiresAt: &jwt.NumericDate{Time: issuedAt.Add(s.expiresIn)},
-		},
+	claims := &auth.CustomClaims{
+		TokenType:        auth.User,
+		Roles:            []string{user.Role.Name},
+		Scopes:           scopes,
+		Email:            user.Email,
+		UserId:           user.ID,
+		RegisteredClaims: s.registeredClaims(username),
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodRS256, t.Claims)
-	ss, err := token.SignedString(s.signKey)
-
-	return &AccessTokenResponseDTO{
-		AccessToken: ss,
-		ExpiresIn:   int64(s.expiresIn.Seconds()),
-	}, nil
+	return s.issueToken(claims)
 }
 
-func (s *AuthService) GenerateClientCredentialsToken(clientId, clientSecret string) (*AccessTokenResponseDTO, error) {
-	application, err := s.apps.FindByID(clientId)
-	if err != nil && errors.Is(err, domain.ErrApplicationNotFound) || err != nil {
-		return nil, fmt.Errorf("generate client credentials token: %w", domain.ErrInvalidCredentials)
-	}
-
-	err = bcrypt.CompareHashAndPassword([]byte(application.ClientSecret), []byte(clientSecret))
+func (s *AuthService) GenerateClientCredentialsToken(clientID, clientSecret string) (*AccessTokenResponseDTO, error) {
+	application, err := s.apps.FindByID(clientID)
 	if err != nil {
 		return nil, fmt.Errorf("generate client credentials token: %w", domain.ErrInvalidCredentials)
 	}
 
-	issuedAt := jwt.NewNumericDate(time.Now())
-	scopes := make([]string, 0)
+	if err := bcrypt.CompareHashAndPassword([]byte(application.ClientSecret), []byte(clientSecret)); err != nil {
+		return nil, fmt.Errorf("generate client credentials token: %w", domain.ErrInvalidCredentials)
+	}
 
+	scopes := make([]string, 0, len(application.Scopes))
 	for _, scope := range application.Scopes {
 		scopes = append(scopes, scope.Name)
 	}
-	t := jwt.New(jwt.GetSigningMethod(jwt.SigningMethodRS256.Name))
 
-	t.Claims = &auth.CustomClaims{
-		TokenType: auth.Client,
-		Scopes:    scopes,
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    "ticketsystem",
-			Subject:   clientId,
-			IssuedAt:  issuedAt,
-			ExpiresAt: &jwt.NumericDate{Time: issuedAt.Add(s.expiresIn)},
-		},
+	claims := &auth.CustomClaims{
+		TokenType:        auth.Client,
+		Scopes:           scopes,
+		RegisteredClaims: s.registeredClaims(clientID),
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodRS256, t.Claims)
-	ss, err := token.SignedString(s.signKey)
+	return s.issueToken(claims)
+}
+
+func (s *AuthService) registeredClaims(subject string) jwt.RegisteredClaims {
+	issuedAt := jwt.NewNumericDate(time.Now())
+	return jwt.RegisteredClaims{
+		Issuer:    "ticketsystem",
+		Subject:   subject,
+		IssuedAt:  issuedAt,
+		ExpiresAt: jwt.NewNumericDate(issuedAt.Add(s.expiresIn)),
+	}
+}
+
+func (s *AuthService) issueToken(claims *auth.CustomClaims) (*AccessTokenResponseDTO, error) {
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+	signed, err := token.SignedString(s.signKey)
+	if err != nil {
+		s.logger.Error("Failed to sign token", "error", err)
+		return nil, fmt.Errorf("sign token: %w", err)
+	}
 
 	return &AccessTokenResponseDTO{
-		AccessToken: ss,
+		AccessToken: signed,
 		ExpiresIn:   int64(s.expiresIn.Seconds()),
 	}, nil
 }

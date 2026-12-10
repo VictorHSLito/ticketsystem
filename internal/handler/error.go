@@ -83,8 +83,7 @@ func ErrorHandler() gin.HandlerFunc {
 
 		err := c.Errors.Last().Err
 
-		var apiError *ApiError
-		if errors.As(err, &apiError) {
+		if apiError, ok := errors.AsType[*ApiError](err); ok {
 			c.JSON(apiError.Status, gin.H{
 				"type":           apiError.Type,
 				"title":          apiError.Title,
@@ -112,8 +111,7 @@ func BindAndValidate(c *gin.Context, obj any) bool {
 		return true
 	}
 
-	var validationErrs validator.ValidationErrors
-	if errors.As(err, &validationErrs) {
+	if validationErrs, ok := errors.AsType[validator.ValidationErrors](err); ok {
 		invalidParams := make([]InvalidParam, 0, len(validationErrs))
 		for _, e := range validationErrs {
 			invalidParams = append(invalidParams, InvalidParam{
@@ -150,7 +148,13 @@ func reasonFor(e validator.FieldError) string {
 	case "email":
 		return "Invalid email format"
 	case "gte":
-		return "The value should be greater"
+		return "The value should be greater than or equal to " + e.Param()
+	case "min":
+		return "The value is shorter than the minimum of " + e.Param()
+	case "max":
+		return "The value is longer than the maximum of " + e.Param()
+	case "oneof":
+		return "The value must be one of: " + e.Param()
 	default:
 		return "Failed on rule: " + e.Tag()
 	}
