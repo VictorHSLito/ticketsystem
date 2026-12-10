@@ -12,15 +12,15 @@ type RoleRepository interface {
 	FindByName(name string) (*domain.Role, error)
 }
 
-type roleRepositoryImpl struct {
+type roleRepo struct {
 	db *gorm.DB
 }
 
 func NewRoleRepository(db *gorm.DB) RoleRepository {
-	return &roleRepositoryImpl{db: db}
+	return &roleRepo{db: db}
 }
 
-func (r *roleRepositoryImpl) FindByName(name string) (*domain.Role, error) {
+func (r *roleRepo) FindByName(name string) (*domain.Role, error) {
 	var role domain.Role
 
 	err := r.db.Where("name = ?", name).First(&role).Error

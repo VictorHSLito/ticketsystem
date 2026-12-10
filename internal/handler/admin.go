@@ -1,4 +1,4 @@
-package controllers
+package handler
 
 import (
 	"errors"
@@ -10,7 +10,7 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
-type AdminController struct {
+type AdminHandler struct {
 	adminService *service.AdminService
 	logger       *slog.Logger
 }
@@ -21,11 +21,11 @@ type CreateAdminRequestDTO struct {
 	Email    string `json:"email" binding:"required"`
 }
 
-func NewAdminController(adminService *service.AdminService, logger *slog.Logger) *AdminController {
-	return &AdminController{adminService: adminService, logger: logger.With("component", "admin_handler")}
+func NewAdminHandler(adminService *service.AdminService, logger *slog.Logger) *AdminHandler {
+	return &AdminHandler{adminService: adminService, logger: logger.With("component", "admin_handler")}
 }
 
-func (h *AdminController) CreateAdmin(c *gin.Context) {
+func (h *AdminHandler) CreateAdmin(c *gin.Context) {
 	var createAdminDTO CreateAdminRequestDTO
 
 	if !BindAndValidate(c, &createAdminDTO) {

@@ -9,16 +9,19 @@ import (
 )
 
 type UpdateBookingStatusService struct {
-	br     repository.BookingRepository
-	logger *slog.Logger
+	bookings repository.BookingRepository
+	logger   *slog.Logger
 }
 
-func NewUpdateBookingStatusService(bookingRepository repository.BookingRepository, logger *slog.Logger) *UpdateBookingStatusService {
-	return &UpdateBookingStatusService{br: bookingRepository, logger: logger.With("component", "confirm_booking_service")}
+func NewUpdateBookingStatusService(bookings repository.BookingRepository, logger *slog.Logger) *UpdateBookingStatusService {
+	return &UpdateBookingStatusService{
+		bookings: bookings,
+		logger:   logger.With("component", "update_booking_status_service"),
+	}
 }
 
 func (s *UpdateBookingStatusService) UpdateBooking(bookingID uint, bookingStatus domain.BookingStatus) error {
-	booking, err := s.br.FindByID(bookingID)
+	booking, err := s.bookings.FindByID(bookingID)
 	if err != nil {
 		return fmt.Errorf("update booking status: %w", err)
 	}
@@ -29,6 +32,6 @@ func (s *UpdateBookingStatusService) UpdateBooking(bookingID uint, bookingStatus
 	}
 
 	booking.BookingStatus = bookingStatus
-	s.br.Update(booking)
+	s.bookings.Update(booking)
 	return nil
 }

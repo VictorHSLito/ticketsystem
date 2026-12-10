@@ -1,4 +1,4 @@
-package controllers
+package handler
 
 import (
 	"errors"
@@ -11,8 +11,8 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
-type UserController struct {
-	s      *service.UserService
+type UserHandler struct {
+	users  *service.UserService
 	logger *slog.Logger
 }
 
@@ -22,18 +22,18 @@ type CreateUserDTO struct {
 	Password string `json:"password" binding:"required"`
 }
 
-func NewUserController(s *service.UserService, logger *slog.Logger) *UserController {
-	return &UserController{s: s, logger: logger.With("component", "user_handler")}
+func NewUserHandler(s *service.UserService, logger *slog.Logger) *UserHandler {
+	return &UserHandler{users: s, logger: logger.With("component", "user_handler")}
 }
 
-func (h *UserController) CreateUser(c *gin.Context) {
+func (h *UserHandler) CreateUser(c *gin.Context) {
 	var createUserDTO CreateUserDTO
 
 	if !BindAndValidate(c, &createUserDTO) {
 		return
 	}
 
-	userID, err := h.s.CreateUser(createUserDTO.Username, createUserDTO.Email, createUserDTO.Password)
+	userID, err := h.users.CreateUser(createUserDTO.Username, createUserDTO.Email, createUserDTO.Password)
 	if err != nil && errors.Is(err, domain.ErrUserAlreadyExists) {
 		c.Error(ErrUserAlreadyExists)
 		return

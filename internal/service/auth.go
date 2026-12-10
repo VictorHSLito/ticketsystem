@@ -15,8 +15,8 @@ import (
 )
 
 type AuthService struct {
-	ur        repository.UserRepository
-	ar        repository.ApplicationRepository
+	users     repository.UserRepository
+	apps      repository.ApplicationRepository
 	signKey   *rsa.PrivateKey
 	verifyKey *rsa.PublicKey
 	expiresIn time.Duration
@@ -29,16 +29,16 @@ type AccessTokenResponseDTO struct {
 }
 
 func NewAuthService(
-	userRepository repository.UserRepository,
-	applicationRepository repository.ApplicationRepository,
+	users repository.UserRepository,
+	apps repository.ApplicationRepository,
 	signKey *rsa.PrivateKey,
 	verifyKey *rsa.PublicKey,
 	expiresIn time.Duration,
 	logger *slog.Logger,
 ) *AuthService {
 	return &AuthService{
-		ur:        userRepository,
-		ar:        applicationRepository,
+		users:     users,
+		apps:      apps,
 		signKey:   signKey,
 		verifyKey: verifyKey,
 		expiresIn: expiresIn,
@@ -47,7 +47,7 @@ func NewAuthService(
 }
 
 func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessTokenResponseDTO, error) {
-	user, err := s.ur.FindByUsername(username)
+	user, err := s.users.FindByUsername(username)
 	if err != nil {
 		s.logger.Info("User not found")
 		return nil, domain.ErrUserNotFound
@@ -55,7 +55,7 @@ func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessT
 
 	err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password))
 	if err != nil {
-		s.logger.Info("Passwords doesn't match")
+		s.logger.Info("Passwords don't match")
 		return nil, fmt.Errorf("generate password token: %w", domain.ErrInvalidCredentials)
 	}
 
@@ -93,7 +93,7 @@ func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessT
 }
 
 func (s *AuthService) GenerateClientCredentialsToken(clientId, clientSecret string) (*AccessTokenResponseDTO, error) {
-	application, err := s.ar.FindByID(clientId)
+	application, err := s.apps.FindByID(clientId)
 	if err != nil && errors.Is(err, domain.ErrApplicationNotFound) || err != nil {
 		return nil, fmt.Errorf("generate client credentials token: %w", domain.ErrInvalidCredentials)
 	}

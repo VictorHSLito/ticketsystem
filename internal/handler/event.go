@@ -1,4 +1,4 @@
-package controllers
+package handler
 
 import (
 	"errors"
@@ -12,8 +12,8 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
-type EventController struct {
-	s      *service.EventService
+type EventHandler struct {
+	events *service.EventService
 	logger *slog.Logger
 }
 
@@ -44,18 +44,18 @@ type Pagination struct {
 	TotalPages int `json:"totalPages"`
 }
 
-func NewEventController(s *service.EventService, logger *slog.Logger) *EventController {
-	return &EventController{s: s, logger: logger.With("component", "event_controller")}
+func NewEventHandler(s *service.EventService, logger *slog.Logger) *EventHandler {
+	return &EventHandler{events: s, logger: logger.With("component", "event_controller")}
 }
 
-func (h *EventController) CreateEvent(c *gin.Context) {
+func (h *EventHandler) CreateEvent(c *gin.Context) {
 	var eventDTO CreateEventDTO
 
 	if !BindAndValidate(c, &eventDTO) {
 		return
 	}
 
-	eventID, err := h.s.CreateEvent(eventDTO.Name, eventDTO.Description, eventDTO.EventSettings.NumberOfSeats)
+	eventID, err := h.events.CreateEvent(eventDTO.Name, eventDTO.Description, eventDTO.EventSettings.NumberOfSeats)
 
 	if err != nil && errors.Is(err, domain.ErrEventAlreadyExists) {
 		c.Error(ErrEventAlreadyExists)
@@ -72,11 +72,11 @@ func (h *EventController) CreateEvent(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "Event created!"})
 }
 
-func (h *EventController) ListEvents(c *gin.Context) {
+func (h *EventHandler) ListEvents(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "10"))
 
-	events, totalElements := h.s.ListEvents(page, pageSize)
+	events, totalElements := h.events.ListEvents(page, pageSize)
 
 	totalPages := int(math.Ceil(float64(totalElements) / float64(pageSize)))
 
@@ -96,7 +96,7 @@ func (h *EventController) ListEvents(c *gin.Context) {
 	})
 }
 
-func (h *EventController) ListEventByID(c *gin.Context) {
+func (h *EventHandler) GetByID(c *gin.Context) {
 	id := c.Param("id")
 	eventID, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
@@ -104,7 +104,7 @@ func (h *EventController) ListEventByID(c *gin.Context) {
 		c.Error(ErrInternalServer)
 		return
 	}
-	event, err := h.s.ListByID(uint(eventID))
+	event, err := h.events.GetByID(uint(eventID))
 
 	if err != nil && errors.Is(err, domain.ErrEventNotFound) {
 		c.Error(ErrEventNotFound)
@@ -119,7 +119,7 @@ func (h *EventController) ListEventByID(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": EventsDTO{event.Name, event.Description}})
 }
 
-func (h *EventController) ListAllSeats(c *gin.Context) {
+func (h *EventHandler) ListAllSeats(c *gin.Context) {
 	id := c.Param("id")
 	eventID, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
@@ -131,7 +131,7 @@ func (h *EventController) ListAllSeats(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "10"))
 
-	seats, totalElements := h.s.ListAllSeats(uint(eventID), page, pageSize)
+	seats, totalElements := h.events.ListAllSeats(uint(eventID), page, pageSize)
 
 	totalPages := int(math.Ceil(float64(totalElements) / float64(pageSize)))
 	c.JSON(http.StatusOK, gin.H{"data": seats, "pagination": Pagination{
@@ -142,7 +142,7 @@ func (h *EventController) ListAllSeats(c *gin.Context) {
 	}})
 }
 
-func (h *EventController) ListSeatsByStatus(c *gin.Context) {
+func (h *EventHandler) ListSeatsByStatus(c *gin.Context) {
 	id := c.Param("id")
 	eventID, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
@@ -153,7 +153,7 @@ func (h *EventController) ListSeatsByStatus(c *gin.Context) {
 
 	status := c.DefaultQuery("seatStatus", string(domain.StatusAvailable))
 
-	seats := h.s.ListSeatsByStatus(uint(eventID), status)
+	seats := h.events.ListSeatsByStatus(uint(eventID), status)
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": seats,

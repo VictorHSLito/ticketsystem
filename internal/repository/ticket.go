@@ -13,15 +13,15 @@ type TicketRepository interface {
 	FindTicketsByBookingID(bookingID uint) ([]*domain.Ticket, error)
 }
 
-type ticketRepositoryImpl struct {
+type ticketRepo struct {
 	db *gorm.DB
 }
 
 func NewTicketRepository(db *gorm.DB) TicketRepository {
-	return &ticketRepositoryImpl{db: db}
+	return &ticketRepo{db: db}
 }
 
-func (r *ticketRepositoryImpl) FindTicketsByBookingID(bookingID uint) ([]*domain.Ticket, error) {
+func (r *ticketRepo) FindTicketsByBookingID(bookingID uint) ([]*domain.Ticket, error) {
 	var tickets []*domain.Ticket
 
 	err := r.db.Where("booking_id = ?", bookingID).Find(&tickets).Error

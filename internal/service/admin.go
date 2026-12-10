@@ -9,22 +9,22 @@ import (
 )
 
 type AdminService struct {
-	ur repository.UserRepository
-	rr repository.RoleRepository
+	users repository.UserRepository
+	roles repository.RoleRepository
 }
 
-func NewAdminService(ur repository.UserRepository, rr repository.RoleRepository) *AdminService {
-	return &AdminService{ur: ur, rr: rr}
+func NewAdminService(users repository.UserRepository, roles repository.RoleRepository) *AdminService {
+	return &AdminService{users: users, roles: roles}
 }
 
 func (s *AdminService) SetupAdminUser(username, password, email string) error {
-	users := s.ur.CountUsers()
+	userCount := s.users.CountUsers()
 
-	if users > 0 {
+	if userCount > 0 {
 		return domain.ErrAdminSetupDisabled
 	}
 
-	adminRole, err := s.rr.FindByName(domain.RoleAdmin)
+	adminRole, err := s.roles.FindByName(domain.RoleAdmin)
 	if err != nil {
 		return fmt.Errorf("setup admin: %w", err)
 	}
@@ -36,7 +36,7 @@ func (s *AdminService) SetupAdminUser(username, password, email string) error {
 
 	user := &domain.User{Username: username, Password: string(hashedPassword), Email: email, RoleID: adminRole.ID}
 
-	if _, err := s.ur.Create(user); err != nil {
+	if _, err := s.users.Create(user); err != nil {
 		return fmt.Errorf("setup admin: %w", err)
 	}
 

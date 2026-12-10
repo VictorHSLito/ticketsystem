@@ -13,7 +13,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
 	"github.com/victorhslito/ticketsystem/internal/aws"
-	"github.com/victorhslito/ticketsystem/internal/controllers"
+	"github.com/victorhslito/ticketsystem/internal/handler"
 	"github.com/victorhslito/ticketsystem/internal/database"
 	"github.com/victorhslito/ticketsystem/internal/domain"
 	"github.com/victorhslito/ticketsystem/internal/logger"
@@ -121,21 +121,21 @@ func NewApp() (*App, error) {
 	eventService := service.NewEventService(eventRepository)
 	bookingService := service.NewBookingService(bookingRepository, userRepository, eventRepository)
 	queueService := service.NewQueueService(sqsClient, queueURL)
-	confirmBookingService := service.NewUpdateBookingStatusService(bookingRepository, apiLogger)
+	updateBookingStatusService := service.NewUpdateBookingStatusService(bookingRepository, apiLogger)
 	expireBookingService := service.NewExpireBookingService(bookingRepository, seatRepository, ticketRepository, apiLogger)
 	authService := service.NewAuthService(userRepository, applicationRepository, signKey, publicKey, expiresIn, apiLogger)
 	adminService := service.NewAdminService(userRepository, roleRepository)
 	applicationService := service.NewApplicationService(applicationRepository, scopeRepository, apiLogger)
 
-	userHandler := controllers.NewUserController(userService, apiLogger)
-	eventHandler := controllers.NewEventController(eventService, apiLogger)
-	bookingHandler := controllers.NewBookingController(bookingService, queueService, confirmBookingService, apiLogger)
-	authHandler := controllers.NewAuthController(authService, apiLogger)
-	adminHandler := controllers.NewAdminController(adminService, apiLogger)
-	applicationHandler := controllers.NewApplicationController(applicationService, apiLogger)
+	userHandler := handler.NewUserHandler(userService, apiLogger)
+	eventHandler := handler.NewEventHandler(eventService, apiLogger)
+	bookingHandler := handler.NewBookingHandler(bookingService, queueService, updateBookingStatusService, apiLogger)
+	authHandler := handler.NewAuthHandler(authService, apiLogger)
+	adminHandler := handler.NewAdminHandler(adminService, apiLogger)
+	applicationHandler := handler.NewApplicationHandler(applicationService, apiLogger)
 
 	router := gin.Default()
-	router.Use(controllers.ErrorHandler())
+	router.Use(handler.ErrorHandler())
 
 	apiMiddleware := middlewares.NewMiddleware(publicKey, apiLogger)
 

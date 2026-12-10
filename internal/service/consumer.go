@@ -144,7 +144,7 @@ func (c *Consumer) receiveMessages(ctx context.Context) ([]*Message, error) {
 
 		var msg Message
 		if err := json.Unmarshal([]byte(*sqsMessage.Body), &msg); err != nil {
-			log.Printf("Error unmashilling message %s: %v", *sqsMessage.MessageId, err)
+			log.Printf("Error unmarshalling message %s: %v", *sqsMessage.MessageId, err)
 			continue
 		}
 

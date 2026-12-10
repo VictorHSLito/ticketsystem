@@ -9,19 +9,24 @@ import (
 )
 
 type ExpireBookingService struct {
-	br     repository.BookingRepository
-	sr     repository.SeatsRepository
-	tr     repository.TicketRepository
-	logger *slog.Logger
+	bookings repository.BookingRepository
+	seats    repository.SeatsRepository
+	tickets  repository.TicketRepository
+	logger   *slog.Logger
 }
 
 func NewExpireBookingService(
-	bookingRepository repository.BookingRepository,
-	seatRepository repository.SeatsRepository,
-	ticketRepository repository.TicketRepository,
+	bookings repository.BookingRepository,
+	seats repository.SeatsRepository,
+	tickets repository.TicketRepository,
 	logger *slog.Logger,
 ) *ExpireBookingService {
-	return &ExpireBookingService{br: bookingRepository, sr: seatRepository, tr: ticketRepository, logger: logger.With("component", "expire_booking_service")}
+	return &ExpireBookingService{
+		bookings: bookings,
+		seats:    seats,
+		tickets:  tickets,
+		logger:   logger.With("component", "expire_booking_service"),
+	}
 }
 
 func (s *ExpireBookingService) ExpireBookings(id int) {
@@ -38,7 +43,7 @@ func (s *ExpireBookingService) ExpireBookings(id int) {
 func (s *ExpireBookingService) findBooking(bookingID uint) (*domain.Booking, error) {
 	var booking *domain.Booking
 
-	booking, err := s.br.FindByID(bookingID)
+	booking, err := s.bookings.FindByID(bookingID)
 	if err != nil {
 		s.logger.Info("Booking ID not found!")
 		return nil, fmt.Errorf("find booking: %w", err)
@@ -52,7 +57,7 @@ func (s *ExpireBookingService) expireBooking(booking *domain.Booking) {
 		booking.BookingStatus = domain.Expired
 	}
 
-	s.br.Update(booking)
+	s.bookings.Update(booking)
 }
 
 func (s *ExpireBookingService) turnSeatsAvailable(bookingID uint) {
@@ -62,7 +67,7 @@ func (s *ExpireBookingService) turnSeatsAvailable(bookingID uint) {
 		return
 	}
 
-	seats := s.sr.FindAll(seatsIDs)
+	seats := s.seats.FindAll(seatsIDs)
 
 	for _, seat := range seats {
 		if seat.SeatStatus == domain.StatusBooked {
@@ -70,13 +75,13 @@ func (s *ExpireBookingService) turnSeatsAvailable(bookingID uint) {
 		}
 	}
 
-	s.sr.UpdateAll(seats)
+	s.seats.UpdateAll(seats)
 }
 
 func (s *ExpireBookingService) findSeats(bookingID uint) []uint {
-	tickets, err := s.tr.FindTicketsByBookingID(bookingID)
+	tickets, err := s.tickets.FindTicketsByBookingID(bookingID)
 	if err != nil {
-		s.logger.Error("Couldn't proccess tickets")
+		s.logger.Error("Couldn't process tickets")
 		return nil
 	}
 

@@ -13,9 +13,9 @@ import (
 )
 
 type ApplicationService struct {
-	appRepository    repository.ApplicationRepository
-	scopesRepository repository.ScopeRepository
-	logger           *slog.Logger
+	apps   repository.ApplicationRepository
+	scopes repository.ScopeRepository
+	logger *slog.Logger
 }
 
 type CreatedApplication struct {
@@ -26,8 +26,12 @@ type CreatedApplication struct {
 	Scopes       []string
 }
 
-func NewApplicationService(ar repository.ApplicationRepository, sr repository.ScopeRepository, logger *slog.Logger) *ApplicationService {
-	return &ApplicationService{appRepository: ar, scopesRepository: sr, logger: logger.With("component", "application_service")}
+func NewApplicationService(apps repository.ApplicationRepository, scopes repository.ScopeRepository, logger *slog.Logger) *ApplicationService {
+	return &ApplicationService{
+		apps:   apps,
+		scopes: scopes,
+		logger: logger.With("component", "application_service"),
+	}
 }
 
 func (s *ApplicationService) CreateApplication(name string, scopes []string) (*CreatedApplication, error) {
@@ -53,7 +57,7 @@ func (s *ApplicationService) CreateApplication(name string, scopes []string) (*C
 		Scopes:       appScopes,
 	}
 
-	app, err := s.appRepository.CreateApplication(application)
+	app, err := s.apps.Create(application)
 	if err != nil {
 		s.logger.Info("Failed to create application")
 		return nil, fmt.Errorf("create application: %w", err)
@@ -78,7 +82,7 @@ func (s *ApplicationService) fetchScopesByName(scopes []string) ([]domain.Scope,
 	slices.Sort(unique)
 	unique = slices.Compact(unique)
 
-	found, err := s.scopesRepository.FindByNames(unique)
+	found, err := s.scopes.FindByNames(unique)
 	if err != nil {
 		return nil, err
 	}

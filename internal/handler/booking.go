@@ -1,4 +1,4 @@
-package controllers
+package handler
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
-type BookingController struct {
+type BookingHandler struct {
 	bookingService             *service.BookingService
 	queueService               *service.QueueService
 	updateBookingStatusService *service.UpdateBookingStatusService
@@ -32,16 +32,16 @@ type RejectBookingDTO struct {
 	BookingID uint `json:"bookingId" binding:"required"`
 }
 
-func NewBookingController(
+func NewBookingHandler(
 	bookingService *service.BookingService,
 	queueService *service.QueueService,
 	updateBookingStatusService *service.UpdateBookingStatusService,
 	logger *slog.Logger,
-) *BookingController {
-	return &BookingController{bookingService: bookingService, queueService: queueService, updateBookingStatusService: updateBookingStatusService, logger: logger.With("component", "booking_handler")}
+) *BookingHandler {
+	return &BookingHandler{bookingService: bookingService, queueService: queueService, updateBookingStatusService: updateBookingStatusService, logger: logger.With("component", "booking_handler")}
 }
 
-func (h *BookingController) CreateBooking(c *gin.Context) {
+func (h *BookingHandler) CreateBooking(c *gin.Context) {
 	var bookingDTO CreateBookingDTO
 
 	if !BindAndValidate(c, &bookingDTO) {
@@ -85,14 +85,14 @@ func (h *BookingController) CreateBooking(c *gin.Context) {
 		return
 	}
 
-	c.Header("Location", "/booking/"+strconv.FormatUint(uint64(booking.ID), 10))
+	c.Header("Location", "/bookings/"+strconv.FormatUint(uint64(booking.ID), 10))
 	c.JSON(http.StatusCreated, gin.H{
 		"message":   "Booking created successfully!",
 		"bookingId": booking.ID,
 	})
 }
 
-func (h *BookingController) ListBookingByID(c *gin.Context) {
+func (h *BookingHandler) GetByID(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 64)
 	if err != nil {
@@ -117,7 +117,7 @@ func (h *BookingController) ListBookingByID(c *gin.Context) {
 	c.JSON(http.StatusOK, booking)
 }
 
-func (h *BookingController) ConfirmBooking(c *gin.Context) {
+func (h *BookingHandler) ConfirmBooking(c *gin.Context) {
 	var confirmDTO ConfirmBookingDTO
 
 	if !BindAndValidate(c, &confirmDTO) {
@@ -145,7 +145,7 @@ func (h *BookingController) ConfirmBooking(c *gin.Context) {
 	c.JSON(http.StatusNoContent, gin.H{})
 }
 
-func (h *BookingController) RejectBooking(c *gin.Context) {
+func (h *BookingHandler) RejectBooking(c *gin.Context) {
 	var rejectDTO RejectBookingDTO
 
 	if !BindAndValidate(c, &rejectDTO) {
