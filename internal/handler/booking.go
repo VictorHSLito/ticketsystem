@@ -10,6 +10,8 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
+const bookingPendingVisibilityDelaySeconds int32 = 10
+
 type BookingHandler struct {
 	bookingService             *service.BookingService
 	queueService               *service.QueueService
@@ -20,15 +22,7 @@ type BookingHandler struct {
 type CreateBookingDTO struct {
 	UserID  uint     `json:"userId" binding:"required"`
 	EventID uint     `json:"eventId" binding:"required"`
-	Seats   []string `json:"seats" binding:"required"`
-}
-
-type ConfirmBookingDTO struct {
-	BookingID uint `json:"bookingId" binding:"required"`
-}
-
-type RejectBookingDTO struct {
-	BookingID uint `json:"bookingId" binding:"required"`
+	Seats   []string `json:"seats" binding:"required,min=1"`
 }
 
 func NewBookingHandler(
@@ -63,7 +57,7 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 		Payload: map[string]any{
 			"bookingId": booking.ID,
 		},
-	}, 10)
+	}, bookingPendingVisibilityDelaySeconds)
 	if err != nil {
 		h.logger.Error("Failed to send message", "error", err)
 		c.Error(ErrInternalServer)
@@ -78,14 +72,12 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 }
 
 func (h *BookingHandler) GetByID(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil {
-		h.logger.Error("Failed to parse booking id", "error", err)
-		c.Error(ErrBookingNotFound)
+	bookingID, ok := parseBookingID(c)
+	if !ok {
 		return
 	}
 
-	booking, err := h.bookingService.FindByID(uint(id))
+	booking, err := h.bookingService.FindByID(bookingID)
 	if err != nil {
 		h.logger.Error("Failed to fetch booking", "error", err)
 		c.Error(MapDomainError(err))
@@ -96,31 +88,33 @@ func (h *BookingHandler) GetByID(c *gin.Context) {
 }
 
 func (h *BookingHandler) ConfirmBooking(c *gin.Context) {
-	var confirmDTO ConfirmBookingDTO
-	if !BindAndValidate(c, &confirmDTO) {
-		return
-	}
-
-	if err := h.updateBookingStatusService.UpdateBooking(confirmDTO.BookingID, domain.Confirmed); err != nil {
-		h.logger.Error("Failed to confirm booking", "error", err)
-		c.Error(MapDomainError(err))
-		return
-	}
-
-	c.JSON(http.StatusNoContent, gin.H{})
+	h.updateStatus(c, domain.Confirmed, "confirm")
 }
 
 func (h *BookingHandler) RejectBooking(c *gin.Context) {
-	var rejectDTO RejectBookingDTO
-	if !BindAndValidate(c, &rejectDTO) {
+	h.updateStatus(c, domain.Rejected, "reject")
+}
+
+func (h *BookingHandler) updateStatus(c *gin.Context, status domain.BookingStatus, op string) {
+	bookingID, ok := parseBookingID(c)
+	if !ok {
 		return
 	}
 
-	if err := h.updateBookingStatusService.UpdateBooking(rejectDTO.BookingID, domain.Rejected); err != nil {
-		h.logger.Error("Failed to reject booking", "error", err)
+	if err := h.updateBookingStatusService.UpdateBooking(bookingID, status); err != nil {
+		h.logger.Error("Failed to "+op+" booking", "error", err, "bookingID", bookingID)
 		c.Error(MapDomainError(err))
 		return
 	}
 
-	c.JSON(http.StatusNoContent, gin.H{})
+	c.Status(http.StatusNoContent)
+}
+
+func parseBookingID(c *gin.Context) (uint, bool) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		c.Error(ErrBookingNotFound)
+		return 0, false
+	}
+	return uint(id), true
 }

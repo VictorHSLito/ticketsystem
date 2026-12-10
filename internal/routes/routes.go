@@ -14,21 +14,18 @@ func RegisterEventsGroup(
 	events := rg.Group("/events")
 	events.Use(apiMiddleware.AuthMiddleware())
 	{
-		events.GET("/", apiMiddleware.RequireScope("events:list"), h.ListEvents)
-
+		events.GET("", apiMiddleware.RequireScope("events:list"), h.ListEvents)
+		events.POST("", apiMiddleware.RequireScope("events:create"), h.CreateEvent)
 		events.GET("/:id", apiMiddleware.RequireScope("events:read"), h.GetByID)
-
 		events.GET("/:id/seats", apiMiddleware.RequireScope("seats:list"), h.ListAllSeats)
 		events.GET("/:id/seatStatus", apiMiddleware.RequireScope("seats:list"), h.ListSeatsByStatus)
-
-		events.POST("/", apiMiddleware.RequireScope("events:create"), h.CreateEvent)
 	}
 }
 
 func RegisterUserGroup(rg *gin.Engine, h *handler.UserHandler) {
-	user := rg.Group("/users")
+	users := rg.Group("/users")
 	{
-		user.POST("/", h.CreateUser)
+		users.POST("", h.CreateUser)
 	}
 }
 
@@ -40,13 +37,10 @@ func RegisterBookingGroup(
 	bookings := rg.Group("/bookings")
 	bookings.Use(apiMiddleware.AuthMiddleware())
 	{
+		bookings.POST("", apiMiddleware.RequireScope("bookings:reserve"), h.CreateBooking)
 		bookings.GET("/:id", h.GetByID)
-
-		bookings.POST("/reserve", apiMiddleware.RequireScope("bookings:reserve"), h.CreateBooking)
-
-		bookings.POST("/confirm", apiMiddleware.RequireScope("bookings:confirm"), h.ConfirmBooking)
-
-		bookings.POST("/reject", apiMiddleware.RequireScope("bookings:reject"), h.RejectBooking)
+		bookings.POST("/:id/confirm", apiMiddleware.RequireScope("bookings:confirm"), h.ConfirmBooking)
+		bookings.POST("/:id/reject", apiMiddleware.RequireScope("bookings:reject"), h.RejectBooking)
 	}
 }
 
@@ -60,7 +54,7 @@ func RegisterAuthGroup(rg *gin.Engine, h *handler.AuthHandler) {
 func RegisterAdminGroup(rg *gin.Engine, h *handler.AdminHandler) {
 	admin := rg.Group("/setup-admin")
 	{
-		admin.POST("/", h.CreateAdmin)
+		admin.POST("", h.CreateAdmin)
 	}
 }
 
@@ -72,6 +66,6 @@ func RegisterApplicationGroup(
 	applications := rg.Group("/apps")
 	applications.Use(apiMiddleware.AuthMiddleware())
 	{
-		applications.POST("/", apiMiddleware.RequireScope("application:create"), h.CreateApplication)
+		applications.POST("", apiMiddleware.RequireScope("application:create"), h.CreateApplication)
 	}
 }
