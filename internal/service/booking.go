@@ -5,40 +5,52 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 )
 
+type bookingCreator interface {
+	FindByID(bookingID uint) (*domain.Booking, error)
+	CreateBookingTx(booking *domain.Booking, tickets []domain.Ticket, seatIDs []uint) error
+}
+
+type userChecker interface {
+	GetByID(userID uint) (*domain.User, error)
+}
+
+type eventReader interface {
+	GetByID(eventID uint) (*domain.Event, error)
+}
+
 type BookingService struct {
-	bookingRepo repository.BookingRepository
-	userRepo    repository.UserRepository
-	eventRepo   repository.EventRepository
+	bookings bookingCreator
+	users    userChecker
+	events   eventReader
 }
 
 func NewBookingService(
-	bookingRepo repository.BookingRepository,
-	userRepo repository.UserRepository,
-	eventRepo repository.EventRepository,
+	bookings bookingCreator,
+	users userChecker,
+	events eventReader,
 ) *BookingService {
 	return &BookingService{
-		bookingRepo: bookingRepo,
-		userRepo:    userRepo,
-		eventRepo:   eventRepo,
+		bookings: bookings,
+		users:    users,
+		events:   events,
 	}
 }
 
 func (s *BookingService) FindByID(bookingID uint) (*domain.Booking, error) {
-	return s.bookingRepo.FindByID(bookingID)
+	return s.bookings.FindByID(bookingID)
 }
 
 func (s *BookingService) CreateBooking(userID uint, eventID uint, seatCodes []string) (*domain.Booking, error) {
 	// Valida usuário
-	_, err := s.userRepo.ListByID(userID)
+	_, err := s.users.GetByID(userID)
 	if err != nil {
 		return nil, fmt.Errorf("create booking: %w", err)
 	}
 
 	// Valida evento
-	event, err := s.eventRepo.ListEventByID(eventID)
+	event, err := s.events.GetByID(eventID)
 	if err != nil {
 		return nil, fmt.Errorf("create booking: %w", err)
 	}
@@ -68,7 +80,7 @@ func (s *BookingService) CreateBooking(userID uint, eventID uint, seatCodes []st
 		})
 	}
 
-	if err := s.bookingRepo.CreateBookingTx(booking, tickets, seatIDs); err != nil {
+	if err := s.bookings.CreateBookingTx(booking, tickets, seatIDs); err != nil {
 		return nil, err
 	}
 

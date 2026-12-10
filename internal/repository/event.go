@@ -9,23 +9,15 @@ import (
 	"gorm.io/gorm"
 )
 
-type EventRepository interface {
-	ListEventByID(eventID uint) (*domain.Event, error)
-	ListAll(page, pageSize int) ([]*domain.Event, int64)
-	Create(event *domain.Event) (*domain.Event, error)
-	ListSeatsByStatus(eventID uint, seatStatus domain.SeatStatus) []*domain.Seat
-	ListAllSeats(eventID uint, page, pageSize int) ([]*domain.Seat, int64)
-}
-
-type eventRepositoryImpl struct {
+type EventRepo struct {
 	db *gorm.DB
 }
 
-func NewEventRepository(db *gorm.DB) EventRepository {
-	return &eventRepositoryImpl{db: db}
+func NewEventRepository(db *gorm.DB) *EventRepo {
+	return &EventRepo{db: db}
 }
 
-func (r *eventRepositoryImpl) ListEventByID(eventID uint) (*domain.Event, error) {
+func (r *EventRepo) GetByID(eventID uint) (*domain.Event, error) {
 	var event domain.Event
 
 	err := r.db.Preload("Seats").Where("id = ?", eventID).First(&event).Error
@@ -40,7 +32,7 @@ func (r *eventRepositoryImpl) ListEventByID(eventID uint) (*domain.Event, error)
 	return &event, nil
 }
 
-func (r *eventRepositoryImpl) ListAll(page, pageSize int) ([]*domain.Event, int64) {
+func (r *EventRepo) ListAll(page, pageSize int) ([]*domain.Event, int64) {
 	var events []*domain.Event
 	var totalElements int64
 
@@ -50,7 +42,7 @@ func (r *eventRepositoryImpl) ListAll(page, pageSize int) ([]*domain.Event, int6
 	return events, totalElements
 }
 
-func (r *eventRepositoryImpl) Create(event *domain.Event) (*domain.Event, error) {
+func (r *EventRepo) Create(event *domain.Event) (*domain.Event, error) {
 	err := r.db.Create(event).Error
 
 	if err != nil && errors.Is(err, gorm.ErrDuplicatedKey) {
@@ -60,19 +52,19 @@ func (r *eventRepositoryImpl) Create(event *domain.Event) (*domain.Event, error)
 	return event, nil
 }
 
-func (r *eventRepositoryImpl) ListSeatsByStatus(eventID uint, seatStatus domain.SeatStatus) []*domain.Seat {
+func (r *EventRepo) ListSeatsByStatus(eventID uint, seatStatus domain.SeatStatus) []*domain.Seat {
 	var seats []*domain.Seat
 	r.db.Where("event_id = ? and seat_status = ?", eventID, seatStatus).Find(&seats)
 
 	return seats
 }
 
-func (r *eventRepositoryImpl) ListAllSeats(eventID uint, page, pageSize int) ([]*domain.Seat, int64) {
+func (r *EventRepo) ListAllSeats(eventID uint, page, pageSize int) ([]*domain.Seat, int64) {
 	var seats []*domain.Seat
 	var totalElements int64
 
-	r.db.Model(&domain.Seat{}).Count(&totalElements)
-	r.db.Where("event_id = ?", eventID).Preload("Seats").Scopes(database.Paginate(page, pageSize)).Find(&seats)
+	r.db.Model(&domain.Seat{}).Where("event_id = ?", eventID).Count(&totalElements)
+	r.db.Where("event_id = ?", eventID).Scopes(database.Paginate(page, pageSize)).Find(&seats)
 
 	return seats, totalElements
 }

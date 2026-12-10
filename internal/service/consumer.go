@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -23,6 +23,7 @@ type Consumer struct {
 	waitTimeSeconds   int32
 	visibilityTimeout int32
 	workerCount       int
+	logger            *slog.Logger
 }
 
 type ConsumerConfig struct {
@@ -33,7 +34,7 @@ type ConsumerConfig struct {
 	WorkerCount       int
 }
 
-func NewConsumer(client *sqs.Client, cfg ConsumerConfig, handler Handler) *Consumer {
+func NewConsumer(client *sqs.Client, cfg ConsumerConfig, logger *slog.Logger, handler Handler) *Consumer {
 	if cfg.MaxMessages <= 0 || cfg.MaxMessages > 10 {
 		cfg.MaxMessages = 10
 	}
@@ -58,6 +59,7 @@ func NewConsumer(client *sqs.Client, cfg ConsumerConfig, handler Handler) *Consu
 		workerCount:       cfg.WorkerCount,
 		visibilityTimeout: cfg.VisibilityTimeout,
 		handler:           handler,
+		logger:            logger.With("component", "sqs_consumer"),
 	}
 }
 
@@ -91,7 +93,7 @@ func (c *Consumer) poll(ctx context.Context, msgChan chan *Message) {
 		default:
 			messages, err := c.receiveMessages(ctx)
 			if err != nil {
-				log.Printf("Error receiving messages: %v", err)
+				c.logger.Error("Error receiving messages", "error", err)
 				time.Sleep(3 * time.Second)
 				continue
 			}
@@ -144,7 +146,7 @@ func (c *Consumer) receiveMessages(ctx context.Context) ([]*Message, error) {
 
 		var msg Message
 		if err := json.Unmarshal([]byte(*sqsMessage.Body), &msg); err != nil {
-			log.Printf("Error unmashilling message %s: %v", *sqsMessage.MessageId, err)
+			c.logger.Error("Error unmarshalling message", "messageID", *sqsMessage.MessageId, "error", err)
 			continue
 		}
 
@@ -166,17 +168,17 @@ func (c *Consumer) processMessage(ctx context.Context, msg *Message) {
 	defer cancel()
 
 	if c.handler == nil {
-		log.Printf("No handler configured for message %s", msg.ID)
+		c.logger.Warn("No handler configured for message", "messageID", msg.ID)
 		return
 	}
 
 	if err := c.handler(processCtx, msg); err != nil {
-		log.Printf("Error processing message %s: %v", msg.ID, err)
+		c.logger.Error("Error processing message", "messageID", msg.ID, "error", err)
 		return
 	}
 
 	if err := c.deleteMessage(ctx, msg.ReceiptHandler); err != nil {
-		log.Printf("Error deleting message %s: %v", msg.ID, err)
+		c.logger.Error("Error deleting message", "messageID", msg.ID, "error", err)
 	}
 }
 

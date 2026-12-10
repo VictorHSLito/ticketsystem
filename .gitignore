@@ -1,3 +1,5 @@
 *.env
 *.pem
 volume/
+bin/
+coverage.out

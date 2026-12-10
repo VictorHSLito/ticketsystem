@@ -6,27 +6,47 @@ import (
 	"log/slog"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
 
+type userStore interface {
+	GetByID(userID uint) (*domain.User, error)
+	GetByEmail(email string) (*domain.User, error)
+	Create(user *domain.User) (*domain.User, error)
+}
+
+type roleReader interface {
+	FindByName(name string) (*domain.Role, error)
+}
+
 type UserService struct {
-	r      repository.UserRepository
+	users  userStore
+	roles  roleReader
 	logger *slog.Logger
 }
 
-func NewUserService(r repository.UserRepository, logger *slog.Logger) *UserService {
-	return &UserService{r: r, logger: logger.With("component", "user_service")}
+func NewUserService(users userStore, roles roleReader, logger *slog.Logger) *UserService {
+	return &UserService{
+		users:  users,
+		roles:  roles,
+		logger: logger.With("component", "user_service"),
+	}
 }
 
 func (s *UserService) CreateUser(username, email, password string) (uint, error) {
 	if s.isUserAlreadyExists(email) {
 		return 0, domain.ErrUserAlreadyExists
 	}
+
+	userRole, err := s.roles.FindByName(domain.RoleUser)
+	if err != nil {
+		return 0, fmt.Errorf("create user: %w", err)
+	}
+
 	user := &domain.User{
 		Username: username,
 		Email:    email,
-		RoleID:   1,
+		RoleID:   userRole.ID,
 	}
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -36,7 +56,7 @@ func (s *UserService) CreateUser(username, email, password string) (uint, error)
 
 	user.Password = string(hashedPassword)
 
-	userCreated, err := s.r.Create(user)
+	userCreated, err := s.users.Create(user)
 	if err != nil {
 		return 0, fmt.Errorf("create user: %w", err)
 	}
@@ -45,7 +65,7 @@ func (s *UserService) CreateUser(username, email, password string) (uint, error)
 }
 
 func (s *UserService) FindByID(userID uint) *domain.User {
-	user, err := s.r.ListByID(userID)
+	user, err := s.users.GetByID(userID)
 	if err != nil {
 		return nil
 	}
@@ -54,7 +74,7 @@ func (s *UserService) FindByID(userID uint) *domain.User {
 }
 
 func (s *UserService) isUserAlreadyExists(email string) bool {
-	user, err := s.r.ListByEmail(email)
+	user, err := s.users.GetByEmail(email)
 
 	if user != nil {
 		return true

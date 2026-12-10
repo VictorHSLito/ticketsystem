@@ -1,57 +1,95 @@
 package middlewares
 
 import (
+	"crypto/rsa"
 	"fmt"
-	"os"
+	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/victorhslito/ticketsystem/internal/auth"
+	"github.com/victorhslito/ticketsystem/internal/handler"
 )
 
-const publicRSAKey = "../publicKey.pem"
+type ApiMiddleware struct {
+	publicRSAKey *rsa.PublicKey
+	logger       *slog.Logger
+}
 
-func AuthMiddleware() gin.HandlerFunc {
+func NewMiddleware(publicKey *rsa.PublicKey, logger *slog.Logger) *ApiMiddleware {
+	return &ApiMiddleware{publicRSAKey: publicKey, logger: logger.With("component", "api_middleware")}
+}
+
+func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		tokenString := c.GetHeader("Authorization")
+		authHeader := c.GetHeader("Authorization")
 
-		if tokenString == "" {
-			c.AbortWithStatusJSON(401, gin.H{"error": "Authorization required"})
+		if authHeader == "" {
+			c.Error(handler.ErrUnauthorized)
+			c.Abort()
 			return
 		}
 
-		tokenString = strings.TrimPrefix(tokenString, "Bearer ")
+		parts := strings.SplitN(authHeader, " ", 2)
 
-		pkBytes, err := os.ReadFile(publicRSAKey)
-		if err != nil {
-			c.AbortWithStatusJSON(500, gin.H{"error": "Internal server error reading public key"})
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
+			c.Error(handler.ErrUnauthorized)
+			c.Abort()
 			return
 		}
 
-		pubKey, err := jwt.ParseRSAPublicKeyFromPEM(pkBytes)
-		if err != nil {
-			c.AbortWithStatusJSON(500, gin.H{"error": "Internal server error parsing public key"})
-			return
-		}
+		tokenString := strings.TrimSpace(parts[1])
 
-		token, err := jwt.Parse(tokenString, func(t *jwt.Token) (any, error) {
+		token, err := jwt.ParseWithClaims(tokenString, &auth.CustomClaims{}, func(t *jwt.Token) (any, error) {
 			if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 			}
-			return pubKey, nil
+			return m.publicRSAKey, nil
 		})
 
 		if err != nil || !token.Valid {
-			c.AbortWithStatusJSON(401, gin.H{"error": "Invalid token or expired"})
+			c.Error(handler.ErrUnauthorized)
+			c.Abort()
 			return
 		}
 
-		claims, ok := token.Claims.(jwt.MapClaims)
+		claims, ok := token.Claims.(*auth.CustomClaims)
 		if !ok {
-			c.AbortWithStatusJSON(401, gin.H{"error": "Invalid token claims"})
+			c.Error(handler.ErrUnauthorized)
+			c.Abort()
 			return
 		}
 		c.Set("claims", claims)
+		c.Next()
+	}
+}
+
+func (m *ApiMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw, exists := c.Get("claims")
+		if !exists {
+			m.logger.Error("Failed to read claims: AuthMiddleware didn't create claims")
+			c.Error(handler.ErrInternalServer)
+			c.Abort()
+			return
+		}
+
+		claims, ok := raw.(*auth.CustomClaims)
+		if !ok {
+			m.logger.Error("Wrong type in context")
+			c.Error(handler.ErrInternalServer)
+			c.Abort()
+			return
+		}
+
+		if !slices.Contains(claims.Scopes, requiredScope) {
+			c.Error(handler.ErrForbidden)
+			c.Abort()
+			return
+		}
+
 		c.Next()
 	}
 }

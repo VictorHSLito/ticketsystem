@@ -9,10 +9,12 @@ func SeedDatabase(db *gorm.DB) error {
 	scopes := []domain.Scope{
 		{Name: "events:list"},
 		{Name: "events:read"},
+		{Name: "events:create"},
 		{Name: "seats:list"},
 		{Name: "bookings:reserve"},
 		{Name: "bookings:confirm"},
 		{Name: "bookings:reject"},
+		{Name: "application:create"},
 	}
 
 	for i := range scopes {
@@ -36,10 +38,12 @@ func SeedDatabase(db *gorm.DB) error {
 		"admin": {
 			"events:list",
 			"events:read",
+			"events:create",
 			"seats:list",
 			"bookings:reserve",
 			"bookings:confirm",
 			"bookings:reject",
+			"application:create",
 		},
 		"payment_gtw": {
 			"bookings:confirm",

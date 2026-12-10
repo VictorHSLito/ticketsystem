@@ -23,6 +23,7 @@ const (
 	Confirmed       BookingStatus = "CONFIRMED"
 	Expired         BookingStatus = "EXPIRED"
 	Canceled        BookingStatus = "CANCELED"
+	Rejected        BookingStatus = "REJECTED"
 )
 
 type Seat struct {
@@ -42,6 +43,14 @@ type User struct {
 	Role     Role `gorm:"foreignKey:RoleID"`
 }
 
+type Application struct {
+	gorm.Model
+	Name         string  `gorm:"unique;notNull"`
+	ClientID     string  `gorm:"unique;notNull"`
+	ClientSecret string  `gorm:"notNull"`
+	Scopes       []Scope `gorm:"many2many:apps_scopes;"`
+}
+
 type Booking struct {
 	gorm.Model
 	UserID        uint
@@ -54,6 +63,12 @@ type Ticket struct {
 	BookingID  uint
 	SeatID     uint
 }
+
+const (
+	RoleUser       = "user"
+	RoleAdmin      = "admin"
+	RolePaymentGtw = "payment_gtw"
+)
 
 type Role struct {
 	ID     uint

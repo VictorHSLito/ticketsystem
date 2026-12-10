@@ -1,0 +1,53 @@
+package handler
+
+import (
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"github.com/victorhslito/ticketsystem/internal/service"
+)
+
+type ApplicationHandler struct {
+	applicationService *service.ApplicationService
+	logger             *slog.Logger
+}
+
+type CreateAppDTO struct {
+	Name   string   `json:"name" binding:"required"`
+	Scopes []string `json:"scopes" binding:"required,min=1"`
+}
+
+type CreateAppResponseDTO struct {
+	Name         string   `json:"name"`
+	ClientID     string   `json:"client_id"`
+	ClientSecret string   `json:"client_secret"`
+	Scopes       []string `json:"scopes"`
+}
+
+func NewApplicationHandler(applicationService *service.ApplicationService, logger *slog.Logger) *ApplicationHandler {
+	return &ApplicationHandler{applicationService: applicationService, logger: logger.With("component", "application_handler")}
+}
+
+func (h *ApplicationHandler) CreateApplication(c *gin.Context) {
+	var createAppDTO CreateAppDTO
+	if !BindAndValidate(c, &createAppDTO) {
+		return
+	}
+
+	app, err := h.applicationService.CreateApplication(createAppDTO.Name, createAppDTO.Scopes)
+	if err != nil {
+		h.logger.Error("Failed to create application", "error", err)
+		c.Error(MapDomainError(err))
+		return
+	}
+
+	c.Header("Location", "/apps/"+strconv.FormatUint(uint64(app.ID), 10))
+	c.JSON(http.StatusCreated, CreateAppResponseDTO{
+		Name:         app.Name,
+		ClientID:     app.ClientID,
+		ClientSecret: app.ClientSecret,
+		Scopes:       app.Scopes,
+	})
+}

@@ -2,49 +2,70 @@ package routes
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/victorhslito/ticketsystem/internal/controllers"
+	"github.com/victorhslito/ticketsystem/internal/handler"
 	"github.com/victorhslito/ticketsystem/internal/middlewares"
 )
 
-func RegisterEventsGroup(rg *gin.Engine, h *controllers.EventController) {
+func RegisterEventsGroup(
+	rg *gin.Engine,
+	h *handler.EventHandler,
+	apiMiddleware *middlewares.ApiMiddleware,
+) {
 	events := rg.Group("/events")
-	events.Use(middlewares.AuthMiddleware())
+	events.Use(apiMiddleware.AuthMiddleware())
 	{
-		events.GET("/", h.ListEvents)
-		events.GET("/:id", h.ListEventByID)
-		events.POST("/", h.CreateEvent)
-		events.GET("/:id/seats", h.ListAllSeats)
-		events.GET("/:id/seatStatus", h.ListSeatsByStatus)
+		events.GET("", apiMiddleware.RequireScope("events:list"), h.ListEvents)
+		events.POST("", apiMiddleware.RequireScope("events:create"), h.CreateEvent)
+		events.GET("/:id", apiMiddleware.RequireScope("events:read"), h.GetByID)
+		events.GET("/:id/seats", apiMiddleware.RequireScope("seats:list"), h.ListAllSeats)
+		events.GET("/:id/seatStatus", apiMiddleware.RequireScope("seats:list"), h.ListSeatsByStatus)
 	}
 }
 
-func RegisterUserGroup(rg *gin.Engine, h *controllers.UserController) {
-	user := rg.Group("/users")
+func RegisterUserGroup(rg *gin.Engine, h *handler.UserHandler) {
+	users := rg.Group("/users")
 	{
-		user.POST("/", h.CreateUser)
+		users.POST("", h.CreateUser)
 	}
 }
 
-func RegisterBookingGroup(rg *gin.Engine, h *controllers.BookingController) {
-	booking := rg.Group("/booking")
-	booking.Use(middlewares.AuthMiddleware())
+func RegisterBookingGroup(
+	rg *gin.Engine,
+	h *handler.BookingHandler,
+	apiMiddleware *middlewares.ApiMiddleware,
+) {
+	bookings := rg.Group("/bookings")
+	bookings.Use(apiMiddleware.AuthMiddleware())
 	{
-		booking.POST("/reserve", h.CreateBooking)
-		booking.POST("/confirm", h.ConfirmBooking)
-		booking.GET("/:id", h.ListBookingByID)
+		bookings.POST("", apiMiddleware.RequireScope("bookings:reserve"), h.CreateBooking)
+		bookings.GET("/:id", h.GetByID)
+		bookings.POST("/:id/confirm", apiMiddleware.RequireScope("bookings:confirm"), h.ConfirmBooking)
+		bookings.POST("/:id/reject", apiMiddleware.RequireScope("bookings:reject"), h.RejectBooking)
 	}
 }
 
-func RegisterAuthGroup(rg *gin.Engine, h *controllers.AuthController) {
+func RegisterAuthGroup(rg *gin.Engine, h *handler.AuthHandler) {
 	auth := rg.Group("/auth")
 	{
 		auth.POST("/token", h.GenerateToken)
 	}
 }
 
-func RegisterAdminGroup(rg *gin.Engine, h *controllers.AdminController) {
+func RegisterAdminGroup(rg *gin.Engine, h *handler.AdminHandler) {
 	admin := rg.Group("/setup-admin")
 	{
-		admin.POST("/", h.CreateAdmin)
+		admin.POST("", h.CreateAdmin)
+	}
+}
+
+func RegisterApplicationGroup(
+	rg *gin.Engine,
+	h *handler.ApplicationHandler,
+	apiMiddleware *middlewares.ApiMiddleware,
+) {
+	applications := rg.Group("/apps")
+	applications.Use(apiMiddleware.AuthMiddleware())
+	{
+		applications.POST("", apiMiddleware.RequireScope("application:create"), h.CreateApplication)
 	}
 }

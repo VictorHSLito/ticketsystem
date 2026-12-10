@@ -4,23 +4,36 @@ import (
 	"fmt"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
 
-type AdminService struct {
-	ur repository.UserRepository
+type adminUserStore interface {
+	CountUsers() (int64, error)
+	Create(user *domain.User) (*domain.User, error)
 }
 
-func NewAdminService(ur repository.UserRepository) *AdminService {
-	return &AdminService{ur: ur}
+type AdminService struct {
+	users adminUserStore
+	roles roleReader
+}
+
+func NewAdminService(users adminUserStore, roles roleReader) *AdminService {
+	return &AdminService{users: users, roles: roles}
 }
 
 func (s *AdminService) SetupAdminUser(username, password, email string) error {
-	users := s.ur.CountUsers()
+	userCount, err := s.users.CountUsers()
+	if err != nil {
+		return fmt.Errorf("setup admin: %w", err)
+	}
 
-	if users > 0 {
+	if userCount > 0 {
 		return domain.ErrAdminSetupDisabled
+	}
+
+	adminRole, err := s.roles.FindByName(domain.RoleAdmin)
+	if err != nil {
+		return fmt.Errorf("setup admin: %w", err)
 	}
 
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -28,9 +41,11 @@ func (s *AdminService) SetupAdminUser(username, password, email string) error {
 		return fmt.Errorf("setup admin: %w", err)
 	}
 
-	user := &domain.User{Username: username, Password: string(hashedPassword), Email: email, RoleID: 2}
+	user := &domain.User{Username: username, Password: string(hashedPassword), Email: email, RoleID: adminRole.ID}
 
-	s.ur.Create(user)
+	if _, err := s.users.Create(user); err != nil {
+		return fmt.Errorf("setup admin: %w", err)
+	}
 
 	return nil
 }

@@ -21,7 +21,7 @@ func LoadFromEnv() *Config {
 	return &Config{
 		Region:          os.Getenv("AWS_REGION"),
 		AccessKeyID:     os.Getenv("AWS_ACCESS_KEY_ID"),
-		SecretAccessKey: os.Getenv("AWS_SECRECT_ACCESS_KEY"),
+		SecretAccessKey: os.Getenv("AWS_SECRET_ACCESS_KEY"),
 		Endpoint:        os.Getenv("AWS_ENDPOINT"),
 	}
 }

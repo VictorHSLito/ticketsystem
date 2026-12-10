@@ -9,19 +9,15 @@ import (
 	"gorm.io/gorm"
 )
 
-type TicketRepository interface {
-	FindTicketsByBookingID(bookingID uint) ([]*domain.Ticket, error)
-}
-
-type ticketRepositoryImpl struct {
+type TicketRepo struct {
 	db *gorm.DB
 }
 
-func NewTicketRepository(db *gorm.DB) TicketRepository {
-	return &ticketRepositoryImpl{db: db}
+func NewTicketRepository(db *gorm.DB) *TicketRepo {
+	return &TicketRepo{db: db}
 }
 
-func (r *ticketRepositoryImpl) FindTicketsByBookingID(bookingID uint) ([]*domain.Ticket, error) {
+func (r *TicketRepo) FindTicketsByBookingID(bookingID uint) ([]*domain.Ticket, error) {
 	var tickets []*domain.Ticket
 
 	err := r.db.Where("booking_id = ?", bookingID).Find(&tickets).Error

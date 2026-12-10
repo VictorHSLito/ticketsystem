@@ -22,12 +22,12 @@ type Message struct {
 }
 
 type QueueService struct {
-	SqsClient *sqs.Client
-	QueueURL  string
+	client   *sqs.Client
+	queueURL string
 }
 
 func NewQueueService(client *sqs.Client, queueURL string) *QueueService {
-	return &QueueService{client, queueURL}
+	return &QueueService{client: client, queueURL: queueURL}
 }
 
 func (s *QueueService) SendMessage(
@@ -47,7 +47,7 @@ func (s *QueueService) SendMessage(
 	}
 
 	input := &sqs.SendMessageInput{
-		QueueUrl:     aws.String(s.QueueURL),
+		QueueUrl:     aws.String(s.queueURL),
 		MessageBody:  aws.String(string(body)),
 		DelaySeconds: delaySeconds,
 		MessageAttributes: map[string]types.MessageAttributeValue{
@@ -62,7 +62,7 @@ func (s *QueueService) SendMessage(
 		},
 	}
 
-	result, err := s.SqsClient.SendMessage(ctx, input)
+	result, err := s.client.SendMessage(ctx, input)
 	if err != nil {
 		return "", fmt.Errorf("sending message: %w", err)
 	}
