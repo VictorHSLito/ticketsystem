@@ -38,11 +38,7 @@ type App struct {
 func NewApp() (*App, error) {
 	ctx := context.Background()
 
-	if err := godotenv.Load("../.env"); err != nil {
-		fmt.Println("[ERROR] - Failed trying to read \".env\" file")
-		log.Printf("error: %v\n", err)
-		return nil, errors.New("verify if \".env\" file exists or the path is correct")
-	}
+	loadDotenv()
 
 	privateKeyPath := os.Getenv("JWT_PRIVATE_KEY_PATH")
 	publicKeyPath := os.Getenv("JWT_PUBLIC_KEY_PATH")
@@ -158,4 +154,19 @@ func NewApp() (*App, error) {
 		SQSClient:            sqsClient,
 		ExpireBookingService: expireBookingService,
 	}, nil
+}
+
+func loadDotenv() {
+	path := os.Getenv("DOTENV_PATH")
+	if path == "" {
+		path = ".env"
+	}
+
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+
+	if err := godotenv.Load(path); err != nil {
+		log.Printf("[WARN] - could not load dotenv file %q: %v", path, err)
+	}
 }
