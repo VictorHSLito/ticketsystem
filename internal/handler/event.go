@@ -37,10 +37,23 @@ type SeatDTO struct {
 }
 
 type Pagination struct {
-	PageNumber int `json:"pageNumber"`
-	PageSize   int `json:"pageSize"`
-	TotalItems int `json:"totalItems"`
-	TotalPages int `json:"totalPages"`
+	PageNumber int   `json:"pageNumber"`
+	PageSize   int   `json:"pageSize"`
+	TotalItems int64 `json:"totalItems"`
+	TotalPages int   `json:"totalPages"`
+}
+
+func newPagination(page, pageSize int, totalElements int64) Pagination {
+	totalPages := 0
+	if pageSize > 0 {
+		totalPages = int(math.Ceil(float64(totalElements) / float64(pageSize)))
+	}
+	return Pagination{
+		PageNumber: page,
+		PageSize:   pageSize,
+		TotalItems: totalElements,
+		TotalPages: totalPages,
+	}
 }
 
 func NewEventHandler(s *service.EventService, logger *slog.Logger) *EventHandler {
@@ -72,21 +85,14 @@ func (h *EventHandler) ListEvents(c *gin.Context) {
 
 	events, totalElements := h.events.ListEvents(page, pageSize)
 
-	totalPages := int(math.Ceil(float64(totalElements) / float64(pageSize)))
-
-	var eventDTO []EventsDTO
+	eventDTO := make([]EventsDTO, 0, len(events))
 	for _, event := range events {
 		eventDTO = append(eventDTO, EventsDTO{event.Name, event.Description})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data": eventDTO,
-		"pagination": Pagination{
-			PageNumber: page,
-			PageSize:   pageSize,
-			TotalItems: len(eventDTO),
-			TotalPages: totalPages,
-		},
+		"data":       eventDTO,
+		"pagination": newPagination(page, pageSize, totalElements),
 	})
 }
 
@@ -121,13 +127,10 @@ func (h *EventHandler) ListAllSeats(c *gin.Context) {
 
 	seats, totalElements := h.events.ListAllSeats(uint(eventID), page, pageSize)
 
-	totalPages := int(math.Ceil(float64(totalElements) / float64(pageSize)))
-	c.JSON(http.StatusOK, gin.H{"data": seats, "pagination": Pagination{
-		PageNumber: page,
-		PageSize:   pageSize,
-		TotalItems: len(seats),
-		TotalPages: totalPages,
-	}})
+	c.JSON(http.StatusOK, gin.H{
+		"data":       seats,
+		"pagination": newPagination(page, pageSize, totalElements),
+	})
 }
 
 func (h *EventHandler) ListSeatsByStatus(c *gin.Context) {

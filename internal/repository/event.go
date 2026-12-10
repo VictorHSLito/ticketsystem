@@ -63,8 +63,8 @@ func (r *EventRepo) ListAllSeats(eventID uint, page, pageSize int) ([]*domain.Se
 	var seats []*domain.Seat
 	var totalElements int64
 
-	r.db.Model(&domain.Seat{}).Count(&totalElements)
-	r.db.Where("event_id = ?", eventID).Preload("Seats").Scopes(database.Paginate(page, pageSize)).Find(&seats)
+	r.db.Model(&domain.Seat{}).Where("event_id = ?", eventID).Count(&totalElements)
+	r.db.Where("event_id = ?", eventID).Scopes(database.Paginate(page, pageSize)).Find(&seats)
 
 	return seats, totalElements
 }

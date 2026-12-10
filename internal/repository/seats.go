@@ -35,10 +35,22 @@ func (r *SeatsRepo) Update(seat *domain.Seat) error {
 }
 
 func (r *SeatsRepo) UpdateAll(seats []*domain.Seat) error {
+	if len(seats) == 0 {
+		return nil
+	}
+
+	idsByStatus := make(map[domain.SeatStatus][]uint)
 	for _, seat := range seats {
-		if err := r.db.Save(seat).Error; err != nil {
-			return fmt.Errorf("update seat %d: %w", seat.ID, err)
+		idsByStatus[seat.SeatStatus] = append(idsByStatus[seat.SeatStatus], seat.ID)
+	}
+
+	for status, ids := range idsByStatus {
+		if err := r.db.Model(&domain.Seat{}).
+			Where("id IN ?", ids).
+			Update("seat_status", status).Error; err != nil {
+			return fmt.Errorf("update seats to %q: %w", status, err)
 		}
 	}
+
 	return nil
 }
