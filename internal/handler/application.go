@@ -1,4 +1,4 @@
-package controllers
+package handler
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
-type ApplicationController struct {
+type ApplicationHandler struct {
 	applicationService *service.ApplicationService
 	logger             *slog.Logger
 }
@@ -28,11 +28,11 @@ type CreateAppResponseDTO struct {
 	Scopes       []string `json:"scopes"`
 }
 
-func NewApplicationController(applicationService *service.ApplicationService, logger *slog.Logger) *ApplicationController {
-	return &ApplicationController{applicationService: applicationService, logger: logger.With("component", "application_handler")}
+func NewApplicationHandler(applicationService *service.ApplicationService, logger *slog.Logger) *ApplicationHandler {
+	return &ApplicationHandler{applicationService: applicationService, logger: logger.With("component", "application_handler")}
 }
 
-func (h *ApplicationController) CreateApplication(c *gin.Context) {
+func (h *ApplicationHandler) CreateApplication(c *gin.Context) {
 	var createAppDTO CreateAppDTO
 
 	if !BindAndValidate(c, &createAppDTO) {

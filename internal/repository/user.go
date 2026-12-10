@@ -9,23 +9,23 @@ import (
 )
 
 type UserRepository interface {
-	ListByID(userID uint) (*domain.User, error)
-	ListByEmail(email string) (*domain.User, error)
+	GetByID(userID uint) (*domain.User, error)
+	GetByEmail(email string) (*domain.User, error)
 	CountUsers() int64
 	Create(user *domain.User) (*domain.User, error)
 	Update(user *domain.User) (*domain.User, error)
 	FindByUsername(username string) (*domain.User, error)
 }
 
-type userRepositoryImpl struct {
+type userRepo struct {
 	db *gorm.DB
 }
 
 func NewUserRepository(db *gorm.DB) UserRepository {
-	return &userRepositoryImpl{db: db}
+	return &userRepo{db: db}
 }
 
-func (r *userRepositoryImpl) CountUsers() int64 {
+func (r *userRepo) CountUsers() int64 {
 	var count int64
 
 	r.db.Model(&domain.User{}).Count(&count)
@@ -33,7 +33,7 @@ func (r *userRepositoryImpl) CountUsers() int64 {
 	return count
 }
 
-func (r *userRepositoryImpl) ListByID(userID uint) (*domain.User, error) {
+func (r *userRepo) GetByID(userID uint) (*domain.User, error) {
 	var user domain.User
 
 	err := r.db.Where("id = ?", userID).First(&user).Error
@@ -48,7 +48,7 @@ func (r *userRepositoryImpl) ListByID(userID uint) (*domain.User, error) {
 	return &user, nil
 }
 
-func (r *userRepositoryImpl) ListByEmail(email string) (*domain.User, error) {
+func (r *userRepo) GetByEmail(email string) (*domain.User, error) {
 	var user domain.User
 
 	err := r.db.Where("email = ?", email).First(&user).Error
@@ -63,7 +63,7 @@ func (r *userRepositoryImpl) ListByEmail(email string) (*domain.User, error) {
 	return &user, nil
 }
 
-func (r *userRepositoryImpl) Create(user *domain.User) (*domain.User, error) {
+func (r *userRepo) Create(user *domain.User) (*domain.User, error) {
 	err := r.db.Create(user).Error
 	if err != nil && errors.Is(err, gorm.ErrDuplicatedKey) {
 		return nil, domain.ErrUserAlreadyExists
@@ -76,7 +76,7 @@ func (r *userRepositoryImpl) Create(user *domain.User) (*domain.User, error) {
 	return user, nil
 }
 
-func (r *userRepositoryImpl) Update(user *domain.User) (*domain.User, error) {
+func (r *userRepo) Update(user *domain.User) (*domain.User, error) {
 	err := r.db.Save(user).Error
 	if err != nil {
 		return nil, fmt.Errorf("update user: %w", err)
@@ -85,7 +85,7 @@ func (r *userRepositoryImpl) Update(user *domain.User) (*domain.User, error) {
 	return user, nil
 }
 
-func (r *userRepositoryImpl) FindByUsername(username string) (*domain.User, error) {
+func (r *userRepo) FindByUsername(username string) (*domain.User, error) {
 	var user domain.User
 
 	err := r.db.Preload("Role.Scopes").Where("username = ?", username).First(&user).Error

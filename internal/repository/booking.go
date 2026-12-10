@@ -11,15 +11,15 @@ type BookingRepository interface {
 	Update(booking *domain.Booking)
 }
 
-type bookingRepositoryImpl struct {
+type bookingRepo struct {
 	db *gorm.DB
 }
 
 func NewBookingRepository(db *gorm.DB) BookingRepository {
-	return &bookingRepositoryImpl{db: db}
+	return &bookingRepo{db: db}
 }
 
-func (r *bookingRepositoryImpl) FindByID(bookingID uint) (*domain.Booking, error) {
+func (r *bookingRepo) FindByID(bookingID uint) (*domain.Booking, error) {
 	var booking domain.Booking
 	if err := r.db.First(&booking, bookingID).Error; err != nil {
 		return nil, domain.ErrBookingNotFound
@@ -27,7 +27,7 @@ func (r *bookingRepositoryImpl) FindByID(bookingID uint) (*domain.Booking, error
 	return &booking, nil
 }
 
-func (r *bookingRepositoryImpl) CreateBookingTx(booking *domain.Booking, tickets []domain.Ticket, seatIDs []uint) error {
+func (r *bookingRepo) CreateBookingTx(booking *domain.Booking, tickets []domain.Ticket, seatIDs []uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(booking).Error; err != nil {
 			return err
@@ -50,6 +50,6 @@ func (r *bookingRepositoryImpl) CreateBookingTx(booking *domain.Booking, tickets
 	})
 }
 
-func (r *bookingRepositoryImpl) Update(booking *domain.Booking) {
+func (r *bookingRepo) Update(booking *domain.Booking) {
 	r.db.Save(booking)
 }

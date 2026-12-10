@@ -9,19 +9,19 @@ import (
 )
 
 type ApplicationRepository interface {
-	CreateApplication(application *domain.Application) (*domain.Application, error)
+	Create(application *domain.Application) (*domain.Application, error)
 	FindByID(clientID string) (*domain.Application, error)
 }
 
-type applicationRepositoryImpl struct {
+type applicationRepo struct {
 	db *gorm.DB
 }
 
 func NewApplicationRepository(db *gorm.DB) ApplicationRepository {
-	return &applicationRepositoryImpl{db: db}
+	return &applicationRepo{db: db}
 }
 
-func (r *applicationRepositoryImpl) CreateApplication(application *domain.Application) (*domain.Application, error) {
+func (r *applicationRepo) Create(application *domain.Application) (*domain.Application, error) {
 	err := r.db.Create(application).Error
 	if err != nil && errors.Is(err, gorm.ErrDuplicatedKey) {
 		return nil, domain.ErrApplicationAlreadyExists
@@ -34,7 +34,7 @@ func (r *applicationRepositoryImpl) CreateApplication(application *domain.Applic
 	return application, nil
 }
 
-func (r *applicationRepositoryImpl) FindByID(clientID string) (*domain.Application, error) {
+func (r *applicationRepo) FindByID(clientID string) (*domain.Application, error) {
 	var application domain.Application
 
 	err := r.db.Preload("Scopes").Where("client_id = ?", clientID).First(&application).Error

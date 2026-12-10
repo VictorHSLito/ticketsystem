@@ -1,0 +1,11 @@
+.git
+.github
+bin
+volume
+coverage.out
+*.pem
+*.env
+Dockerfile
+docker-compose.yml
+README.md
+.golangci.yml

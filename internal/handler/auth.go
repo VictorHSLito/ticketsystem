@@ -1,4 +1,4 @@
-package controllers
+package handler
 
 import (
 	"errors"
@@ -25,16 +25,16 @@ type LoginRequestDTO struct {
 	ClientSecret string    `json:"client_secret" binding:"required_if=GrantType client_credentials"`
 }
 
-type AuthController struct {
+type AuthHandler struct {
 	authService *service.AuthService
 	logger      *slog.Logger
 }
 
-func NewAuthController(authService *service.AuthService, logger *slog.Logger) *AuthController {
-	return &AuthController{authService: authService, logger: logger.With("component", "auth_handler")}
+func NewAuthHandler(authService *service.AuthService, logger *slog.Logger) *AuthHandler {
+	return &AuthHandler{authService: authService, logger: logger.With("component", "auth_handler")}
 }
 
-func (h *AuthController) GenerateToken(c *gin.Context) {
+func (h *AuthHandler) GenerateToken(c *gin.Context) {
 	var loginRequest LoginRequestDTO
 
 	if !BindAndValidate(c, &loginRequest) {

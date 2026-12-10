@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/victorhslito/ticketsystem/internal/auth"
-	"github.com/victorhslito/ticketsystem/internal/controllers"
+	"github.com/victorhslito/ticketsystem/internal/handler"
 )
 
 type ApiMiddleware struct {
@@ -27,7 +27,7 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 		authHeader := c.GetHeader("Authorization")
 
 		if authHeader == "" {
-			c.Error(controllers.ErrUnauthorized)
+			c.Error(handler.ErrUnauthorized)
 			c.Abort()
 			return
 		}
@@ -35,7 +35,7 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 		parts := strings.SplitN(authHeader, " ", 2)
 
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
-			c.Error(controllers.ErrUnauthorized)
+			c.Error(handler.ErrUnauthorized)
 			c.Abort()
 			return
 		}
@@ -50,14 +50,14 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 		})
 
 		if err != nil || !token.Valid {
-			c.Error(controllers.ErrUnauthorized)
+			c.Error(handler.ErrUnauthorized)
 			c.Abort()
 			return
 		}
 
 		claims, ok := token.Claims.(*auth.CustomClaims)
 		if !ok {
-			c.Error(controllers.ErrUnauthorized)
+			c.Error(handler.ErrUnauthorized)
 			c.Abort()
 			return
 		}
@@ -71,7 +71,7 @@ func (m *ApiMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
 		raw, exists := c.Get("claims")
 		if !exists {
 			m.logger.Error("Failed to read claims: AuthMiddleware didn't create claims")
-			c.Error(controllers.ErrInternalServer)
+			c.Error(handler.ErrInternalServer)
 			c.Abort()
 			return
 		}
@@ -79,13 +79,13 @@ func (m *ApiMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
 		claims, ok := raw.(*auth.CustomClaims)
 		if !ok {
 			m.logger.Error("Wrong type in context")
-			c.Error(controllers.ErrInternalServer)
+			c.Error(handler.ErrInternalServer)
 			c.Abort()
 			return
 		}
 
 		if !slices.Contains(claims.Scopes, requiredScope) {
-			c.Error(controllers.ErrForbidden)
+			c.Error(handler.ErrForbidden)
 			c.Abort()
 			return
 		}

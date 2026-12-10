@@ -11,15 +11,15 @@ type SeatsRepository interface {
 	UpdateAll(seats []*domain.Seat)
 }
 
-type seatsRepositoryImpl struct {
+type seatsRepo struct {
 	db *gorm.DB
 }
 
 func NewSeatsRepository(db *gorm.DB) SeatsRepository {
-	return &seatsRepositoryImpl{db: db}
+	return &seatsRepo{db: db}
 }
 
-func (r *seatsRepositoryImpl) FindAll(seatsID []uint) []*domain.Seat {
+func (r *seatsRepo) FindAll(seatsID []uint) []*domain.Seat {
 	var seats []*domain.Seat
 
 	if len(seatsID) == 0 {
@@ -31,11 +31,11 @@ func (r *seatsRepositoryImpl) FindAll(seatsID []uint) []*domain.Seat {
 	return seats
 }
 
-func (r *seatsRepositoryImpl) Update(seat *domain.Seat) {
+func (r *seatsRepo) Update(seat *domain.Seat) {
 	r.db.Save(seat)
 }
 
-func (r *seatsRepositoryImpl) UpdateAll(seats []*domain.Seat) {
+func (r *seatsRepo) UpdateAll(seats []*domain.Seat) {
 	for _, seat := range seats {
 		r.db.Save(seat)
 	}

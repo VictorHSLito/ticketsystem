@@ -37,7 +37,7 @@ func main() {
 
 			app.ExpireBookingService.ExpireBookings(int(bookingID))
 
-			log.Printf("Booked %.0f proccessed...\n", bookingID)
+			log.Printf("Booking %.0f processed\n", bookingID)
 
 			return nil
 		},

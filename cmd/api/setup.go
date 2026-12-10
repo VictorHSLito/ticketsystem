@@ -13,7 +13,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
 	"github.com/victorhslito/ticketsystem/internal/aws"
-	"github.com/victorhslito/ticketsystem/internal/controllers"
+	"github.com/victorhslito/ticketsystem/internal/handler"
 	"github.com/victorhslito/ticketsystem/internal/database"
 	"github.com/victorhslito/ticketsystem/internal/domain"
 	"github.com/victorhslito/ticketsystem/internal/logger"
@@ -38,11 +38,7 @@ type App struct {
 func NewApp() (*App, error) {
 	ctx := context.Background()
 
-	if err := godotenv.Load("../.env"); err != nil {
-		fmt.Println("[ERROR] - Failed trying to read \".env\" file")
-		log.Printf("error: %v\n", err)
-		return nil, errors.New("verify if \".env\" file exists or the path is correct")
-	}
+	loadDotenv()
 
 	privateKeyPath := os.Getenv("JWT_PRIVATE_KEY_PATH")
 	publicKeyPath := os.Getenv("JWT_PUBLIC_KEY_PATH")
@@ -125,21 +121,21 @@ func NewApp() (*App, error) {
 	eventService := service.NewEventService(eventRepository)
 	bookingService := service.NewBookingService(bookingRepository, userRepository, eventRepository)
 	queueService := service.NewQueueService(sqsClient, queueURL)
-	confirmBookingService := service.NewUpdateBookingStatusService(bookingRepository, apiLogger)
+	updateBookingStatusService := service.NewUpdateBookingStatusService(bookingRepository, apiLogger)
 	expireBookingService := service.NewExpireBookingService(bookingRepository, seatRepository, ticketRepository, apiLogger)
 	authService := service.NewAuthService(userRepository, applicationRepository, signKey, publicKey, expiresIn, apiLogger)
 	adminService := service.NewAdminService(userRepository, roleRepository)
 	applicationService := service.NewApplicationService(applicationRepository, scopeRepository, apiLogger)
 
-	userHandler := controllers.NewUserController(userService, apiLogger)
-	eventHandler := controllers.NewEventController(eventService, apiLogger)
-	bookingHandler := controllers.NewBookingController(bookingService, queueService, confirmBookingService, apiLogger)
-	authHandler := controllers.NewAuthController(authService, apiLogger)
-	adminHandler := controllers.NewAdminController(adminService, apiLogger)
-	applicationHandler := controllers.NewApplicationController(applicationService, apiLogger)
+	userHandler := handler.NewUserHandler(userService, apiLogger)
+	eventHandler := handler.NewEventHandler(eventService, apiLogger)
+	bookingHandler := handler.NewBookingHandler(bookingService, queueService, updateBookingStatusService, apiLogger)
+	authHandler := handler.NewAuthHandler(authService, apiLogger)
+	adminHandler := handler.NewAdminHandler(adminService, apiLogger)
+	applicationHandler := handler.NewApplicationHandler(applicationService, apiLogger)
 
 	router := gin.Default()
-	router.Use(controllers.ErrorHandler())
+	router.Use(handler.ErrorHandler())
 
 	apiMiddleware := middlewares.NewMiddleware(publicKey, apiLogger)
 
@@ -158,4 +154,19 @@ func NewApp() (*App, error) {
 		SQSClient:            sqsClient,
 		ExpireBookingService: expireBookingService,
 	}, nil
+}
+
+func loadDotenv() {
+	path := os.Getenv("DOTENV_PATH")
+	if path == "" {
+		path = ".env"
+	}
+
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+
+	if err := godotenv.Load(path); err != nil {
+		log.Printf("[WARN] - could not load dotenv file %q: %v", path, err)
+	}
 }
