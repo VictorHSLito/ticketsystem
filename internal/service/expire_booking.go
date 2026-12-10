@@ -5,20 +5,33 @@ import (
 	"log/slog"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 )
 
+type bookingExpirer interface {
+	FindByID(bookingID uint) (*domain.Booking, error)
+	Update(booking *domain.Booking)
+}
+
+type seatExpirer interface {
+	FindAll(seatIDs []uint) []*domain.Seat
+	UpdateAll(seats []*domain.Seat)
+}
+
+type ticketReader interface {
+	FindTicketsByBookingID(bookingID uint) ([]*domain.Ticket, error)
+}
+
 type ExpireBookingService struct {
-	bookings repository.BookingRepository
-	seats    repository.SeatsRepository
-	tickets  repository.TicketRepository
+	bookings bookingExpirer
+	seats    seatExpirer
+	tickets  ticketReader
 	logger   *slog.Logger
 }
 
 func NewExpireBookingService(
-	bookings repository.BookingRepository,
-	seats repository.SeatsRepository,
-	tickets repository.TicketRepository,
+	bookings bookingExpirer,
+	seats seatExpirer,
+	tickets ticketReader,
 	logger *slog.Logger,
 ) *ExpireBookingService {
 	return &ExpireBookingService{

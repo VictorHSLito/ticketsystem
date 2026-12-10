@@ -8,19 +8,15 @@ import (
 	"gorm.io/gorm"
 )
 
-type RoleRepository interface {
-	FindByName(name string) (*domain.Role, error)
-}
-
-type roleRepo struct {
+type RoleRepo struct {
 	db *gorm.DB
 }
 
-func NewRoleRepository(db *gorm.DB) RoleRepository {
-	return &roleRepo{db: db}
+func NewRoleRepository(db *gorm.DB) *RoleRepo {
+	return &RoleRepo{db: db}
 }
 
-func (r *roleRepo) FindByName(name string) (*domain.Role, error) {
+func (r *RoleRepo) FindByName(name string) (*domain.Role, error) {
 	var role domain.Role
 
 	err := r.db.Where("name = ?", name).First(&role).Error

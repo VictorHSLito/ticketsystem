@@ -10,13 +10,20 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/victorhslito/ticketsystem/internal/auth"
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
 
+type userAuthenticator interface {
+	FindByUsername(username string) (*domain.User, error)
+}
+
+type applicationAuthenticator interface {
+	FindByID(clientID string) (*domain.Application, error)
+}
+
 type AuthService struct {
-	users     repository.UserRepository
-	apps      repository.ApplicationRepository
+	users     userAuthenticator
+	apps      applicationAuthenticator
 	signKey   *rsa.PrivateKey
 	verifyKey *rsa.PublicKey
 	expiresIn time.Duration
@@ -29,8 +36,8 @@ type AccessTokenResponseDTO struct {
 }
 
 func NewAuthService(
-	users repository.UserRepository,
-	apps repository.ApplicationRepository,
+	users userAuthenticator,
+	apps applicationAuthenticator,
 	signKey *rsa.PrivateKey,
 	verifyKey *rsa.PublicKey,
 	expiresIn time.Duration,

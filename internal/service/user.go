@@ -6,17 +6,26 @@ import (
 	"log/slog"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
 
+type userStore interface {
+	GetByID(userID uint) (*domain.User, error)
+	GetByEmail(email string) (*domain.User, error)
+	Create(user *domain.User) (*domain.User, error)
+}
+
+type roleReader interface {
+	FindByName(name string) (*domain.Role, error)
+}
+
 type UserService struct {
-	users  repository.UserRepository
-	roles  repository.RoleRepository
+	users  userStore
+	roles  roleReader
 	logger *slog.Logger
 }
 
-func NewUserService(users repository.UserRepository, roles repository.RoleRepository, logger *slog.Logger) *UserService {
+func NewUserService(users userStore, roles roleReader, logger *slog.Logger) *UserService {
 	return &UserService{
 		users:  users,
 		roles:  roles,

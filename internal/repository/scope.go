@@ -7,20 +7,15 @@ import (
 	"gorm.io/gorm"
 )
 
-type ScopeRepository interface {
-	FindScopes() ([]*domain.Scope, error)
-	FindByNames(names []string) ([]domain.Scope, error)
-}
-
-type scopeRepo struct {
+type ScopeRepo struct {
 	db *gorm.DB
 }
 
-func NewScopeRepository(db *gorm.DB) ScopeRepository {
-	return &scopeRepo{db: db}
+func NewScopeRepository(db *gorm.DB) *ScopeRepo {
+	return &ScopeRepo{db: db}
 }
 
-func (r *scopeRepo) FindScopes() ([]*domain.Scope, error) {
+func (r *ScopeRepo) FindScopes() ([]*domain.Scope, error) {
 	var scopes []*domain.Scope
 	err := r.db.Model(&domain.Scope{}).Find(&scopes).Error
 	if err != nil {
@@ -30,7 +25,7 @@ func (r *scopeRepo) FindScopes() ([]*domain.Scope, error) {
 	return scopes, nil
 }
 
-func (r *scopeRepo) FindByNames(names []string) ([]domain.Scope, error) {
+func (r *ScopeRepo) FindByNames(names []string) ([]domain.Scope, error) {
 	var scopes []domain.Scope
 
 	err := r.db.Where("name IN ?", names).Find(&scopes).Error

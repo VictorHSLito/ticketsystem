@@ -5,15 +5,19 @@ import (
 	"log/slog"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 )
 
+type bookingStatusUpdater interface {
+	FindByID(bookingID uint) (*domain.Booking, error)
+	Update(booking *domain.Booking)
+}
+
 type UpdateBookingStatusService struct {
-	bookings repository.BookingRepository
+	bookings bookingStatusUpdater
 	logger   *slog.Logger
 }
 
-func NewUpdateBookingStatusService(bookings repository.BookingRepository, logger *slog.Logger) *UpdateBookingStatusService {
+func NewUpdateBookingStatusService(bookings bookingStatusUpdater, logger *slog.Logger) *UpdateBookingStatusService {
 	return &UpdateBookingStatusService{
 		bookings: bookings,
 		logger:   logger.With("component", "update_booking_status_service"),

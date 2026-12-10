@@ -8,13 +8,20 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"github.com/victorhslito/ticketsystem/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
 
+type applicationCreator interface {
+	Create(application *domain.Application) (*domain.Application, error)
+}
+
+type scopeFinder interface {
+	FindByNames(names []string) ([]domain.Scope, error)
+}
+
 type ApplicationService struct {
-	apps   repository.ApplicationRepository
-	scopes repository.ScopeRepository
+	apps   applicationCreator
+	scopes scopeFinder
 	logger *slog.Logger
 }
 
@@ -26,7 +33,7 @@ type CreatedApplication struct {
 	Scopes       []string
 }
 
-func NewApplicationService(apps repository.ApplicationRepository, scopes repository.ScopeRepository, logger *slog.Logger) *ApplicationService {
+func NewApplicationService(apps applicationCreator, scopes scopeFinder, logger *slog.Logger) *ApplicationService {
 	return &ApplicationService{
 		apps:   apps,
 		scopes: scopes,
