@@ -74,7 +74,6 @@ func (s *ExpireBookingService) ExpireBookings(id int) {
 	}
 
 	s.expireBooking(booking)
-	s.turnSeatsAvailable(uint(id))
 
 	s.logger.Info("Booking processed", "bookingID", id)
 }
@@ -92,13 +91,18 @@ func (s *ExpireBookingService) findBooking(bookingID uint) (*domain.Booking, err
 }
 
 func (s *ExpireBookingService) expireBooking(booking *domain.Booking) {
-	if booking.BookingStatus == domain.Pending {
+	switch booking.BookingStatus {
+	case domain.Pending:
 		booking.BookingStatus = domain.Expired
+	case domain.Confirmed:
+		return
 	}
 
 	if err := s.bookings.Update(booking); err != nil {
 		s.logger.Error("Failed to update booking status", "error", err, "bookingID", booking.ID)
 	}
+
+	s.turnSeatsAvailable(uint(booking.ID))
 }
 
 func (s *ExpireBookingService) turnSeatsAvailable(bookingID uint) {
