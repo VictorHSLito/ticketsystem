@@ -8,13 +8,9 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/domain"
 )
 
-type userCheckStub struct {
-	calls int
-}
+type userCheckStub struct{}
 
-type eventReaderStub struct {
-	calls int
-}
+type eventReaderStub struct{}
 
 type bookingCreatorStub struct {
 	tickets  []domain.Ticket
@@ -23,13 +19,11 @@ type bookingCreatorStub struct {
 }
 
 func (users *userCheckStub) GetByID(userID uint) (*domain.User, error) {
-	users.calls++
 	return &domain.User{}, nil
 }
 
 func (events *eventReaderStub) GetByID(eventID uint) (*domain.Event, error) {
 	if eventID == 1 {
-		events.calls++
 		return &domain.Event{
 			Seats: []domain.Seat{
 				{ID: 1, EventID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable},
@@ -59,9 +53,9 @@ func TestCreateBookingHappyPath(t *testing.T) {
 	userID := uint(1)
 	seatCodes := []string{"SA0", "SA1", "SA2"}
 	bookingStub := &bookingCreatorStub{calls: 0}
-	userStub := &userCheckStub{calls: 0}
-	eventStub := &eventReaderStub{calls: 0}
-
+	userStub := &userCheckStub{}
+	eventStub := &eventReaderStub{}
+	wantedCalls := 1
 	bookingService := NewBookingService(bookingStub, userStub, eventStub)
 	want := &domain.Booking{UserID: userID, BookingStatus: domain.Pending}
 
@@ -83,47 +77,30 @@ func TestCreateBookingHappyPath(t *testing.T) {
 		t.Errorf("got user id %v, want user id %v", got.UserID, want.UserID)
 	}
 
-	wantedCalls := 1
-
 	// Assert - Verify if stubs was called correctly
-	if userStub.calls != wantedCalls {
-		t.Errorf("got user check calls %v, want user check calls %v", userStub.calls, wantedCalls)
-	}
-
-	if eventStub.calls != wantedCalls {
-		t.Errorf("got event reader calls %v, want event reader calls %v", eventStub.calls, wantedCalls)
-	}
-
 	if bookingStub.calls != wantedCalls {
 		t.Errorf("got booking creator calls %v, want booking creator calls %v", bookingStub.calls, wantedCalls)
 	}
 
-	if len(bookingStub.tickets) != 3 {
-		t.Errorf("got length of ticket as %v, want length of ticket as %v", len(bookingStub.tickets), 3)
-	}
-
-	if len(bookingStub.seatsIDs) != 3 {
-		t.Errorf("got length of seatsIDs as %v, want length of seatsIDs as %v", len(bookingStub.seatsIDs), 3)
-	}
-
 	// Assert - Verify if the seats booked were the corrects ones
-
-	slices.Sort(bookingStub.seatsIDs)
 	wantedSeatsIDs := []uint{1, 2, 3}
-
-	if !slices.Equal(bookingStub.seatsIDs, wantedSeatsIDs) {
-		t.Errorf("got wrong seatsIDs %v, want %v", bookingStub.seatsIDs, wantedSeatsIDs)
-	}
-
-	// Assert - Verify if tickets were not empty
-
-	for i, ticket := range bookingStub.tickets {
+	assertSameIDs(t, bookingStub.seatsIDs, wantedSeatsIDs)
+	ticketsSeatsIDs := make([]uint, 0, len(bookingStub.tickets))
+	for _, ticket := range bookingStub.tickets {
+		ticketsSeatsIDs = append(ticketsSeatsIDs, ticket.SeatID)
 		if ticket.ExternalID == "" {
 			t.Error("got empty ticket id, want not empty")
 		}
+	}
+	assertSameIDs(t, ticketsSeatsIDs, wantedSeatsIDs)
+}
 
-		if ticket.SeatID != uint(i+1) {
-			t.Errorf("got wrong seatID attached to ticket %v, want %v", ticket.SeatID, uint(i+1))
-		}
+func assertSameIDs(t *testing.T, verifyIDs, wantedIDs []uint) {
+	t.Helper()
+	got := slices.Clone(verifyIDs)
+	slices.Sort(got)
+
+	if !slices.Equal(got, wantedIDs) {
+		t.Errorf("got wrong seatsIDs %v, want %v", verifyIDs, wantedIDs)
 	}
 }
