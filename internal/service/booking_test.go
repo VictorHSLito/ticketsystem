@@ -10,7 +10,9 @@ import (
 
 type userCheckStub struct{}
 
-type eventReaderStub struct{}
+type eventReaderStub struct {
+	getByIDfn func(eventID uint) (*domain.Event, error)
+}
 
 type bookingCreatorStub struct {
 	tickets  []domain.Ticket
@@ -23,17 +25,10 @@ func (users *userCheckStub) GetByID(userID uint) (*domain.User, error) {
 }
 
 func (events *eventReaderStub) GetByID(eventID uint) (*domain.Event, error) {
-	if eventID == 1 {
-		return &domain.Event{
-			Seats: []domain.Seat{
-				{ID: 1, EventID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable},
-				{ID: 2, EventID: 1, SeatCode: "SA1", SeatStatus: domain.StatusAvailable},
-				{ID: 3, EventID: 1, SeatCode: "SA2", SeatStatus: domain.StatusAvailable},
-			},
-		}, nil
+	if events.getByIDfn == nil {
+		return nil, errors.New("getByIDfn not configured in test")
 	}
-
-	return &domain.Event{}, errors.New("event not found")
+	return events.getByIDfn(eventID)
 }
 
 func (bookings *bookingCreatorStub) FindByID(bookingID uint) (*domain.Booking, error) {
@@ -52,10 +47,20 @@ func TestCreateBookingHappyPath(t *testing.T) {
 	eventID := uint(1)
 	userID := uint(1)
 	seatCodes := []string{"SA0", "SA1", "SA2"}
-	bookingStub := &bookingCreatorStub{calls: 0}
+	bookingStub := &bookingCreatorStub{}
 	userStub := &userCheckStub{}
-	eventStub := &eventReaderStub{}
+	eventStub := &eventReaderStub{getByIDfn: func(eventID uint) (*domain.Event, error) {
+		return &domain.Event{
+			Seats: []domain.Seat{
+				{ID: 1, EventID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable},
+				{ID: 2, EventID: 1, SeatCode: "SA1", SeatStatus: domain.StatusAvailable},
+				{ID: 3, EventID: 1, SeatCode: "SA2", SeatStatus: domain.StatusAvailable},
+			},
+		}, nil
+	}}
+
 	wantedCalls := 1
+	wantedSeatsIDs := []uint{1, 2, 3}
 	bookingService := NewBookingService(bookingStub, userStub, eventStub)
 	want := &domain.Booking{UserID: userID, BookingStatus: domain.Pending}
 
@@ -83,7 +88,6 @@ func TestCreateBookingHappyPath(t *testing.T) {
 	}
 
 	// Assert - Verify if the seats booked were the corrects ones
-	wantedSeatsIDs := []uint{1, 2, 3}
 	assertSameIDs(t, bookingStub.seatsIDs, wantedSeatsIDs)
 	ticketsSeatsIDs := make([]uint, 0, len(bookingStub.tickets))
 	for _, ticket := range bookingStub.tickets {
@@ -93,6 +97,40 @@ func TestCreateBookingHappyPath(t *testing.T) {
 		}
 	}
 	assertSameIDs(t, ticketsSeatsIDs, wantedSeatsIDs)
+}
+
+func TestCreateBookingSeatAlreadyBooked(t *testing.T) {
+	// Arrange
+	eventID := uint(1)
+	userID := uint(1)
+	bookingStub := &bookingCreatorStub{}
+	seats := []domain.Seat{
+		{ID: 1, EventID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable},
+		{ID: 2, EventID: 1, SeatCode: "SA1", SeatStatus: domain.StatusBooked},
+	}
+	userStub := &userCheckStub{}
+	eventStub := &eventReaderStub{getByIDfn: func(eventID uint) (*domain.Event, error) {
+		return &domain.Event{
+			Seats: seats,
+		}, nil
+	}}
+	bookingService := NewBookingService(bookingStub, userStub, eventStub)
+
+	// Act
+	got, err := bookingService.CreateBooking(userID, eventID, []string{seats[0].SeatCode, seats[1].SeatCode})
+
+	// Asserts
+	if got != nil {
+		t.Fatalf("got booking %v, want nil", got)
+	}
+
+	if !errors.Is(err, domain.ErrSeatAlreadyBooked) {
+		t.Errorf("got error from type %v, want error from type %v", err, domain.ErrSeatAlreadyBooked)
+	}
+
+	if bookingStub.calls != 0 {
+		t.Errorf("got booking creator calls %v, want %v", bookingStub.calls, 0)
+	}
 }
 
 func assertSameIDs(t *testing.T, verifyIDs, wantedIDs []uint) {
