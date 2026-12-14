@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
@@ -15,6 +16,7 @@ type eventReaderStub struct {
 }
 
 type bookingCreatorStub struct {
+	mu       sync.Mutex
 	tickets  []domain.Ticket
 	seatsIDs []uint
 	calls    int
@@ -36,6 +38,8 @@ func (bookings *bookingCreatorStub) FindByID(bookingID uint) (*domain.Booking, e
 }
 
 func (bookings *bookingCreatorStub) CreateBookingTx(booking *domain.Booking, tickets []domain.Ticket, seatIDs []uint) error {
+	bookings.mu.Lock()
+	defer bookings.mu.Unlock()
 	bookings.calls++
 	bookings.tickets = tickets
 	bookings.seatsIDs = seatIDs
@@ -140,5 +144,50 @@ func assertSameIDs(t *testing.T, verifyIDs, wantedIDs []uint) {
 
 	if !slices.Equal(got, wantedIDs) {
 		t.Errorf("got wrong seatsIDs %v, want %v", verifyIDs, wantedIDs)
+	}
+}
+
+func TestCreateBookingConcurrentRequestsBothReachRepository(t *testing.T) {
+	// Arrange
+	var wg sync.WaitGroup
+	var readWg sync.WaitGroup
+	readWg.Add(2)
+
+	eventID := uint(1)
+	seat := []domain.Seat{{ID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable}}
+	eventStub := &eventReaderStub{getByIDfn: func(eventID uint) (*domain.Event, error) {
+		defer readWg.Wait()
+		readWg.Done()
+		return &domain.Event{
+			Seats: seat,
+		}, nil
+	}}
+	userStub := &userCheckStub{}
+	bookingStub := &bookingCreatorStub{}
+
+	bookingService := NewBookingService(bookingStub, userStub, eventStub)
+
+	checkErrors := make([]error, 2)
+	// Act
+	for i := range 2 {
+		wg.Add(1)
+		go func(index int, wg *sync.WaitGroup) {
+			defer wg.Done()
+			_, err := bookingService.CreateBooking(uint(i+1), eventID, []string{seat[0].SeatCode})
+			checkErrors[index] = err
+		}(i, &wg)
+	}
+
+	wg.Wait()
+
+	// Assert
+	if bookingStub.calls != 2 {
+		t.Errorf("got booking creator calls %v, want %v", bookingStub.calls, 2)
+	}
+
+	for _, err := range checkErrors {
+		if err != nil {
+			t.Errorf("got error from type of %q, want nil", err)
+		}
 	}
 }
