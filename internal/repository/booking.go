@@ -5,6 +5,7 @@ import (
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type BookingRepo struct {
@@ -25,6 +26,22 @@ func (r *BookingRepo) FindByID(bookingID uint) (*domain.Booking, error) {
 
 func (r *BookingRepo) CreateBookingTx(booking *domain.Booking, tickets []domain.Ticket, seatIDs []uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		var seats []domain.Seat
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id IN ?", seatIDs).Order("id").Find(&seats).Error
+		if err != nil {
+			return fmt.Errorf("create booking failed to load seats: %w", err)
+		}
+
+		if len(seats) != len(seatIDs) {
+			return domain.ErrSeatNotFound
+		}
+
+		for _, seat := range seats {
+			if seat.SeatStatus != domain.StatusAvailable {
+				return domain.ErrSeatAlreadyBooked
+			}
+		}
+
 		if err := tx.Create(booking).Error; err != nil {
 			return err
 		}
