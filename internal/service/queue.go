@@ -21,12 +21,16 @@ type Message struct {
 	Attributes     map[string]string `json:"-"`
 }
 
+type sqsSender interface {
+	SendMessage(ctx context.Context, params *sqs.SendMessageInput, optFns ...func(*sqs.Options)) (*sqs.SendMessageOutput, error)
+}
+
 type QueueService struct {
-	client   *sqs.Client
+	client   sqsSender
 	queueURL string
 }
 
-func NewQueueService(client *sqs.Client, queueURL string) *QueueService {
+func NewQueueService(client sqsSender, queueURL string) *QueueService {
 	return &QueueService{client: client, queueURL: queueURL}
 }
 
