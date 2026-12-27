@@ -148,8 +148,17 @@ func (s *bookingRepoStub) CreateBookingTx(b *domain.Booking, _ []domain.Ticket, 
 	return nil
 }
 
-func (s *bookingRepoStub) Update(b *domain.Booking) error {
-	s.updated = b
+// UpdatePendingStatusTx mimics the real repository's rule (only PENDING can
+// change), so the handler tests still see the 404/409 the real one gives.
+func (s *bookingRepoStub) UpdatePendingStatusTx(_ uint, status domain.BookingStatus, _ bool) error {
+	if s.booking == nil {
+		return domain.ErrBookingNotFound
+	}
+	if s.booking.BookingStatus != domain.Pending {
+		return domain.ErrBookingInvalidState
+	}
+	s.booking.BookingStatus = status
+	s.updated = s.booking
 	return nil
 }
 

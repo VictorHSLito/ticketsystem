@@ -20,4 +20,5 @@ var (
 	ErrRoleNotFound               = errors.New("role not found")
 	ErrInvalidCredentials         = errors.New("invalid credentials")
 	ErrApplicationNotFound        = errors.New("application not found")
+	ErrPasswordTooLong            = errors.New("password exceeds 72 bytes")
 )
