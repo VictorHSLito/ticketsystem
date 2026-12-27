@@ -38,11 +38,37 @@ func NewBookingService(
 	}
 }
 
-func (s *BookingService) FindByID(bookingID uint) (*domain.Booking, error) {
-	return s.bookings.FindByID(bookingID)
+type Caller struct {
+	UserID   uint
+	IsAdmin  bool
+	IsClient bool
 }
 
-func (s *BookingService) CreateBooking(userID uint, eventID uint, seatCodes []string) (*domain.Booking, error) {
+func (s *BookingService) FindByID(bookingID uint, caller Caller) (*domain.Booking, error) {
+	if caller.IsClient {
+		return nil, domain.ErrBookingNotFound
+	}
+
+	booking, err := s.bookings.FindByID(bookingID)
+	if err != nil {
+		return nil, err
+	}
+
+	if !caller.IsAdmin && booking.UserID != caller.UserID {
+		return nil, domain.ErrBookingNotFound
+	}
+
+	return booking, nil
+}
+
+// CreateBooking books seats for the caller. Only user tokens can book: a
+// client token has no user to own the booking.
+func (s *BookingService) CreateBooking(caller Caller, eventID uint, seatCodes []string) (*domain.Booking, error) {
+	if caller.IsClient {
+		return nil, fmt.Errorf("create booking: %w", domain.ErrUserTokenRequired)
+	}
+	userID := caller.UserID
+
 	// Valida usuário
 	_, err := s.users.GetByID(userID)
 	if err != nil {
