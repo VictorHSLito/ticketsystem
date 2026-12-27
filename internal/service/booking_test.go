@@ -70,7 +70,7 @@ func TestCreateBookingHappyPath(t *testing.T) {
 	want := &domain.Booking{UserID: userID, BookingStatus: domain.Pending}
 
 	// Act
-	got, err := bookingService.CreateBooking(userID, eventID, seatCodes)
+	got, err := bookingService.CreateBooking(Caller{UserID: userID}, eventID, seatCodes)
 	// Assert - Verify if Error occurred
 	if err != nil {
 		t.Fatalf("an error occurred during the test: %q", err)
@@ -122,7 +122,7 @@ func TestCreateBookingSeatAlreadyBooked(t *testing.T) {
 	bookingService := NewBookingService(bookingStub, userStub, eventStub)
 
 	// Act
-	got, err := bookingService.CreateBooking(userID, eventID, []string{seats[0].SeatCode, seats[1].SeatCode})
+	got, err := bookingService.CreateBooking(Caller{UserID: userID}, eventID, []string{seats[0].SeatCode, seats[1].SeatCode})
 
 	// Asserts
 	if got != nil {
@@ -174,7 +174,7 @@ func TestCreateBookingConcurrentRequestsBothReachRepository(t *testing.T) {
 		wg.Add(1)
 		go func(index int, wg *sync.WaitGroup) {
 			defer wg.Done()
-			_, err := bookingService.CreateBooking(uint(i+1), eventID, []string{seat[0].SeatCode})
+			_, err := bookingService.CreateBooking(Caller{UserID: uint(i + 1)}, eventID, []string{seat[0].SeatCode})
 			checkErrors[index] = err
 		}(i, &wg)
 	}
@@ -224,7 +224,7 @@ func TestCreateBookingValidationErrors(t *testing.T) {
 			bookings := &bookingCreatorStub{}
 			svc := NewBookingService(bookings, tt.users, tt.events)
 
-			got, err := svc.CreateBooking(1, 1, tt.seatCodes)
+			got, err := svc.CreateBooking(Caller{UserID: 1}, 1, tt.seatCodes)
 
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
@@ -243,7 +243,7 @@ func TestCreateBookingPropagatesRepositoryError(t *testing.T) {
 	bookings := &bookingCreatorStub{createErr: domain.ErrSeatAlreadyBooked}
 	svc := NewBookingService(bookings, &userCheckStub{}, eventWithSeats(domain.Seat{ID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable}))
 
-	got, err := svc.CreateBooking(1, 1, []string{"SA0"})
+	got, err := svc.CreateBooking(Caller{UserID: 1}, 1, []string{"SA0"})
 
 	if !errors.Is(err, domain.ErrSeatAlreadyBooked) {
 		t.Errorf("got error %v, want %v", err, domain.ErrSeatAlreadyBooked)
@@ -257,7 +257,7 @@ func TestCreateBookingDuplicateSeatCodesCreateOneTicket(t *testing.T) {
 	bookings := &bookingCreatorStub{}
 	svc := NewBookingService(bookings, &userCheckStub{}, eventWithSeats(domain.Seat{ID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable}))
 
-	if _, err := svc.CreateBooking(1, 1, []string{"SA0", "SA0"}); err != nil {
+	if _, err := svc.CreateBooking(Caller{UserID: 1}, 1, []string{"SA0", "SA0"}); err != nil {
 		t.Fatalf("got error %v, want nil", err)
 	}
 	if len(bookings.tickets) != 1 {
@@ -265,10 +265,48 @@ func TestCreateBookingDuplicateSeatCodesCreateOneTicket(t *testing.T) {
 	}
 }
 
-func TestBookingServiceFindByIDDelegates(t *testing.T) {
-	got, err := NewBookingService(&bookingCreatorStub{}, &userCheckStub{}, &eventReaderStub{}).FindByID(1)
+// Ownership rule of GET /bookings/:id. The stub's booking belongs to user 1
+func TestBookingServiceFindByIDOnlyForOwner(t *testing.T) {
+	tests := []struct {
+		name    string
+		caller  Caller
+		wantErr error
+	}{
+		{"owner", Caller{UserID: 1}, nil},
+		{"admin reads any booking", Caller{UserID: 99, IsAdmin: true}, nil},
+		{"another user", Caller{UserID: 2}, domain.ErrBookingNotFound},
+		{"client token", Caller{IsClient: true}, domain.ErrBookingNotFound},
+	}
 
-	if err != nil || got == nil || got.BookingStatus != domain.Pending {
-		t.Errorf("got (%+v, %v), want the repository booking", got, err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := NewBookingService(&bookingCreatorStub{}, &userCheckStub{}, &eventReaderStub{})
+
+			got, err := svc.FindByID(1, tt.caller)
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("got error %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantErr == nil && got == nil {
+				t.Error("got nil booking, want the booking")
+			}
+			if tt.wantErr != nil && got != nil {
+				t.Errorf("got booking %+v, want nil: it must not leak", got)
+			}
+		})
+	}
+}
+
+func TestCreateBookingRejectsClientToken(t *testing.T) {
+	bookings := &bookingCreatorStub{}
+	svc := NewBookingService(bookings, &userCheckErrStub{err: errors.New("must not be called")}, eventWithSeats(domain.Seat{ID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable}))
+
+	got, err := svc.CreateBooking(Caller{IsClient: true}, 1, []string{"SA0"})
+
+	if !errors.Is(err, domain.ErrUserTokenRequired) {
+		t.Errorf("got error %v, want %v", err, domain.ErrUserTokenRequired)
+	}
+	if got != nil || bookings.calls != 0 {
+		t.Errorf("got booking %+v and %d repository calls, want nil and 0", got, bookings.calls)
 	}
 }

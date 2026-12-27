@@ -131,6 +131,7 @@ type bookingRepoStub struct {
 	booking   *domain.Booking
 	createErr error
 	updated   *domain.Booking
+	created   *domain.Booking
 }
 
 func (s *bookingRepoStub) FindByID(uint) (*domain.Booking, error) {
@@ -145,6 +146,7 @@ func (s *bookingRepoStub) CreateBookingTx(b *domain.Booking, _ []domain.Ticket, 
 		return s.createErr
 	}
 	b.ID = 77
+	s.created = b
 	return nil
 }
 
