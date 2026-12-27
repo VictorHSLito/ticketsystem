@@ -42,7 +42,7 @@ func TestSeedDatabaseIsIdempotent(t *testing.T) {
 		}
 	}
 
-	assertCount(t, &domain.Scope{}, 8)
+	assertCount(t, &domain.Scope{}, 9)
 	assertCount(t, &domain.Role{}, 3)
 }
 
@@ -53,9 +53,9 @@ func TestSeedDatabaseAssignsScopesToRoles(t *testing.T) {
 	}
 
 	want := map[string][]string{
-		domain.RoleUser: {"bookings:reserve", "events:list", "events:read", "seats:list"},
+		domain.RoleUser: {"bookings:read", "bookings:reserve", "events:list", "events:read", "seats:list"},
 		domain.RoleAdmin: {
-			"application:create", "bookings:confirm", "bookings:reject", "bookings:reserve",
+			"application:create", "bookings:confirm", "bookings:read", "bookings:reject", "bookings:reserve",
 			"events:create", "events:list", "events:read", "seats:list",
 		},
 		domain.RolePaymentGtw: {"bookings:confirm", "bookings:reject"},

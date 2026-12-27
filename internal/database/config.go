@@ -10,7 +10,9 @@ import (
 )
 
 func GormConfig() *gorm.Config {
-	return &gorm.Config{}
+	return &gorm.Config{
+		TranslateError: true,
+	}
 }
 
 func Migrate(db *gorm.DB) error {
