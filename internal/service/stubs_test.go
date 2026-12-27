@@ -49,22 +49,18 @@ func (s *userStoreStub) Create(user *domain.User) (*domain.User, error) {
 	return user, nil
 }
 
-type bookingStoreStub struct {
-	booking   *domain.Booking
-	findErr   error
-	updateErr error
-
-	updated []domain.Booking
+type pendingStatusStub struct {
+	err   error
+	calls []pendingStatusCall
 }
 
-func (s *bookingStoreStub) FindByID(uint) (*domain.Booking, error) {
-	if s.findErr != nil {
-		return nil, s.findErr
-	}
-	return s.booking, nil
+type pendingStatusCall struct {
+	bookingID    uint
+	status       domain.BookingStatus
+	releaseSeats bool
 }
 
-func (s *bookingStoreStub) Update(booking *domain.Booking) error {
-	s.updated = append(s.updated, *booking)
-	return s.updateErr
+func (s *pendingStatusStub) UpdatePendingStatusTx(bookingID uint, status domain.BookingStatus, releaseSeats bool) error {
+	s.calls = append(s.calls, pendingStatusCall{bookingID, status, releaseSeats})
+	return s.err
 }
