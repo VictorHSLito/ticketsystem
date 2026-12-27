@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type adminUserStore interface {
@@ -36,12 +35,12 @@ func (s *AdminService) SetupAdminUser(username, password, email string) error {
 		return fmt.Errorf("setup admin: %w", err)
 	}
 
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hashedPassword, err := hashPassword(password)
 	if err != nil {
 		return fmt.Errorf("setup admin: %w", err)
 	}
 
-	user := &domain.User{Username: username, Password: string(hashedPassword), Email: email, RoleID: adminRole.ID}
+	user := &domain.User{Username: username, Password: hashedPassword, Email: email, RoleID: adminRole.ID}
 
 	if _, err := s.users.Create(user); err != nil {
 		return fmt.Errorf("setup admin: %w", err)

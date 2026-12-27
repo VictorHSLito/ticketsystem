@@ -6,7 +6,6 @@ import (
 	"log/slog"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type userStore interface {
@@ -53,13 +52,13 @@ func (s *UserService) CreateUser(username, email, password string) (uint, error)
 		Email:    email,
 		RoleID:   userRole.ID,
 	}
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hashedPassword, err := hashPassword(password)
 	if err != nil {
 		s.logger.Error("Error trying to encrypt password", "error", err)
 		return 0, fmt.Errorf("create user: %w", err)
 	}
 
-	user.Password = string(hashedPassword)
+	user.Password = hashedPassword
 
 	userCreated, err := s.users.Create(user)
 	if err != nil {
