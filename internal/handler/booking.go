@@ -20,7 +20,6 @@ type BookingHandler struct {
 }
 
 type CreateBookingDTO struct {
-	UserID  uint     `json:"userId" binding:"required"`
 	EventID uint     `json:"eventId" binding:"required"`
 	Seats   []string `json:"seats" binding:"required,min=1"`
 }
@@ -40,12 +39,17 @@ func NewBookingHandler(
 }
 
 func (h *BookingHandler) CreateBooking(c *gin.Context) {
+	caller, ok := callerFrom(c)
+	if !ok {
+		return
+	}
+
 	var bookingDTO CreateBookingDTO
 	if !BindAndValidate(c, &bookingDTO) {
 		return
 	}
 
-	booking, err := h.bookingService.CreateBooking(bookingDTO.UserID, bookingDTO.EventID, bookingDTO.Seats)
+	booking, err := h.bookingService.CreateBooking(caller, bookingDTO.EventID, bookingDTO.Seats)
 	if err != nil {
 		h.logger.Error("Failed to create booking", "error", err)
 		c.Error(MapDomainError(err))
@@ -72,12 +76,17 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 }
 
 func (h *BookingHandler) GetByID(c *gin.Context) {
+	caller, ok := callerFrom(c)
+	if !ok {
+		return
+	}
+
 	bookingID, ok := parseBookingID(c)
 	if !ok {
 		return
 	}
 
-	booking, err := h.bookingService.FindByID(bookingID)
+	booking, err := h.bookingService.FindByID(bookingID, caller)
 	if err != nil {
 		h.logger.Error("Failed to fetch booking", "error", err)
 		c.Error(MapDomainError(err))

@@ -64,6 +64,7 @@ var domainErrorMap = map[error]*ApiError{
 	domain.ErrInvalidScopes:              ErrInvalidScopes,
 	domain.ErrInvalidCredentials:         ErrInvalidCredentials,
 	domain.ErrPasswordTooLong:            ErrPasswordTooLong,
+	domain.ErrUserTokenRequired:          ErrForbidden,
 }
 
 func MapDomainError(err error) *ApiError {

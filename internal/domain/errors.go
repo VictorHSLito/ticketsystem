@@ -21,4 +21,5 @@ var (
 	ErrInvalidCredentials         = errors.New("invalid credentials")
 	ErrApplicationNotFound        = errors.New("application not found")
 	ErrPasswordTooLong            = errors.New("password exceeds 72 bytes")
+	ErrUserTokenRequired          = errors.New("operation requires a user token")
 )
