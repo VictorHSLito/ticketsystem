@@ -15,8 +15,13 @@ import (
 
 type Handler func(ctx context.Context, msg *Message) error
 
+type sqsReceiver interface {
+	ReceiveMessage(ctx context.Context, params *sqs.ReceiveMessageInput, optFns ...func(*sqs.Options)) (*sqs.ReceiveMessageOutput, error)
+	DeleteMessage(ctx context.Context, params *sqs.DeleteMessageInput, optFns ...func(*sqs.Options)) (*sqs.DeleteMessageOutput, error)
+}
+
 type Consumer struct {
-	client            *sqs.Client
+	client            sqsReceiver
 	queueURL          string
 	handler           Handler
 	maxMessages       int32
@@ -34,7 +39,7 @@ type ConsumerConfig struct {
 	WorkerCount       int
 }
 
-func NewConsumer(client *sqs.Client, cfg ConsumerConfig, logger *slog.Logger, handler Handler) *Consumer {
+func NewConsumer(client sqsReceiver, cfg ConsumerConfig, logger *slog.Logger, handler Handler) *Consumer {
 	if cfg.MaxMessages <= 0 || cfg.MaxMessages > 10 {
 		cfg.MaxMessages = 10
 	}
