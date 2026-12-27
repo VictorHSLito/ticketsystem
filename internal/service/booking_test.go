@@ -16,10 +16,11 @@ type eventReaderStub struct {
 }
 
 type bookingCreatorStub struct {
-	mu       sync.Mutex
-	tickets  []domain.Ticket
-	seatsIDs []uint
-	calls    int
+	mu        sync.Mutex
+	tickets   []domain.Ticket
+	seatsIDs  []uint
+	calls     int
+	createErr error
 }
 
 func (users *userCheckStub) GetByID(userID uint) (*domain.User, error) {
@@ -43,7 +44,7 @@ func (bookings *bookingCreatorStub) CreateBookingTx(booking *domain.Booking, tic
 	bookings.calls++
 	bookings.tickets = tickets
 	bookings.seatsIDs = seatIDs
-	return nil
+	return bookings.createErr
 }
 
 func TestCreateBookingHappyPath(t *testing.T) {
@@ -189,5 +190,85 @@ func TestCreateBookingConcurrentRequestsBothReachRepository(t *testing.T) {
 		if err != nil {
 			t.Errorf("got error from type of %q, want nil", err)
 		}
+	}
+}
+
+type userCheckErrStub struct{ err error }
+
+func (s *userCheckErrStub) GetByID(uint) (*domain.User, error) { return nil, s.err }
+
+func eventWithSeats(seats ...domain.Seat) *eventReaderStub {
+	return &eventReaderStub{getByIDfn: func(uint) (*domain.Event, error) {
+		return &domain.Event{Seats: seats}, nil
+	}}
+}
+
+func TestCreateBookingValidationErrors(t *testing.T) {
+	seat := domain.Seat{ID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable}
+
+	tests := []struct {
+		name      string
+		users     userChecker
+		events    *eventReaderStub
+		seatCodes []string
+		wantErr   error
+	}{
+		{"user not found", &userCheckErrStub{err: domain.ErrUserNotFound}, eventWithSeats(seat), []string{"SA0"}, domain.ErrUserNotFound},
+		{"event not found", &userCheckStub{}, &eventReaderStub{getByIDfn: func(uint) (*domain.Event, error) { return nil, domain.ErrEventNotFound }}, []string{"SA0"}, domain.ErrEventNotFound},
+		{"seat code does not exist", &userCheckStub{}, eventWithSeats(seat), []string{"ZZ9"}, domain.ErrSeatNotFound},
+		{"no seats requested", &userCheckStub{}, eventWithSeats(seat), []string{}, domain.ErrSeatNotValidOrNotAvailable},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bookings := &bookingCreatorStub{}
+			svc := NewBookingService(bookings, tt.users, tt.events)
+
+			got, err := svc.CreateBooking(1, 1, tt.seatCodes)
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("got error %v, want %v", err, tt.wantErr)
+			}
+			if got != nil {
+				t.Errorf("got booking %+v, want nil", got)
+			}
+			if bookings.calls != 0 {
+				t.Errorf("got %d repository calls, want 0", bookings.calls)
+			}
+		})
+	}
+}
+
+func TestCreateBookingPropagatesRepositoryError(t *testing.T) {
+	bookings := &bookingCreatorStub{createErr: domain.ErrSeatAlreadyBooked}
+	svc := NewBookingService(bookings, &userCheckStub{}, eventWithSeats(domain.Seat{ID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable}))
+
+	got, err := svc.CreateBooking(1, 1, []string{"SA0"})
+
+	if !errors.Is(err, domain.ErrSeatAlreadyBooked) {
+		t.Errorf("got error %v, want %v", err, domain.ErrSeatAlreadyBooked)
+	}
+	if got != nil {
+		t.Errorf("got booking %+v, want nil", got)
+	}
+}
+
+func TestCreateBookingDuplicateSeatCodesCreateOneTicket(t *testing.T) {
+	bookings := &bookingCreatorStub{}
+	svc := NewBookingService(bookings, &userCheckStub{}, eventWithSeats(domain.Seat{ID: 1, SeatCode: "SA0", SeatStatus: domain.StatusAvailable}))
+
+	if _, err := svc.CreateBooking(1, 1, []string{"SA0", "SA0"}); err != nil {
+		t.Fatalf("got error %v, want nil", err)
+	}
+	if len(bookings.tickets) != 1 {
+		t.Errorf("got %d tickets, want 1", len(bookings.tickets))
+	}
+}
+
+func TestBookingServiceFindByIDDelegates(t *testing.T) {
+	got, err := NewBookingService(&bookingCreatorStub{}, &userCheckStub{}, &eventReaderStub{}).FindByID(1)
+
+	if err != nil || got == nil || got.BookingStatus != domain.Pending {
+		t.Errorf("got (%+v, %v), want the repository booking", got, err)
 	}
 }
