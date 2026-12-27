@@ -12,6 +12,7 @@ func SeedDatabase(db *gorm.DB) error {
 		{Name: "events:create"},
 		{Name: "seats:list"},
 		{Name: "bookings:reserve"},
+		{Name: "bookings:read"},
 		{Name: "bookings:confirm"},
 		{Name: "bookings:reject"},
 		{Name: "application:create"},
@@ -34,6 +35,7 @@ func SeedDatabase(db *gorm.DB) error {
 			"events:read",
 			"seats:list",
 			"bookings:reserve",
+			"bookings:read",
 		},
 		"admin": {
 			"events:list",
@@ -41,6 +43,7 @@ func SeedDatabase(db *gorm.DB) error {
 			"events:create",
 			"seats:list",
 			"bookings:reserve",
+			"bookings:read",
 			"bookings:confirm",
 			"bookings:reject",
 			"application:create",

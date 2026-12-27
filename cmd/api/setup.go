@@ -15,7 +15,6 @@ import (
 
 	"github.com/victorhslito/ticketsystem/internal/aws"
 	"github.com/victorhslito/ticketsystem/internal/database"
-	"github.com/victorhslito/ticketsystem/internal/domain"
 	"github.com/victorhslito/ticketsystem/internal/handler"
 	"github.com/victorhslito/ticketsystem/internal/logger"
 	"github.com/victorhslito/ticketsystem/internal/middlewares"
@@ -91,16 +90,7 @@ func NewApp() (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect to database: %w", err)
 	}
-	if err := db.AutoMigrate(
-		&domain.Event{},
-		&domain.Seat{},
-		&domain.Role{},
-		&domain.Scope{},
-		&domain.User{},
-		&domain.Booking{},
-		&domain.Ticket{},
-		&domain.Application{},
-	); err != nil {
+	if err := database.Migrate(db); err != nil {
 		return nil, fmt.Errorf("failed to auto-migrate database: %w", err)
 	}
 
@@ -112,8 +102,6 @@ func NewApp() (*App, error) {
 	userRepository := repository.NewUserRepository(db)
 	eventRepository := repository.NewEventRepository(db)
 	bookingRepository := repository.NewBookingRepository(db)
-	seatRepository := repository.NewSeatsRepository(db)
-	ticketRepository := repository.NewTicketRepository(db)
 	applicationRepository := repository.NewApplicationRepository(db)
 	scopeRepository := repository.NewScopeRepository(db)
 	roleRepository := repository.NewRoleRepository(db)
@@ -123,7 +111,7 @@ func NewApp() (*App, error) {
 	bookingService := service.NewBookingService(bookingRepository, userRepository, eventRepository)
 	queueService := service.NewQueueService(sqsClient, queueURL)
 	updateBookingStatusService := service.NewUpdateBookingStatusService(bookingRepository, apiLogger)
-	expireBookingService := service.NewExpireBookingService(bookingRepository, seatRepository, ticketRepository, apiLogger)
+	expireBookingService := service.NewExpireBookingService(bookingRepository, apiLogger)
 	authService := service.NewAuthService(userRepository, applicationRepository, signKey, publicKey, expiresIn, apiLogger)
 	adminService := service.NewAdminService(userRepository, roleRepository)
 	applicationService := service.NewApplicationService(applicationRepository, scopeRepository, apiLogger)

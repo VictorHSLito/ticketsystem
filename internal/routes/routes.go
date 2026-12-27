@@ -38,7 +38,7 @@ func RegisterBookingGroup(
 	bookings.Use(apiMiddleware.AuthMiddleware())
 	{
 		bookings.POST("", apiMiddleware.RequireScope("bookings:reserve"), h.CreateBooking)
-		bookings.GET("/:id", h.GetByID)
+		bookings.GET("/:id", apiMiddleware.RequireScope("bookings:read"), h.GetByID)
 		bookings.POST("/:id/confirm", apiMiddleware.RequireScope("bookings:confirm"), h.ConfirmBooking)
 		bookings.POST("/:id/reject", apiMiddleware.RequireScope("bookings:reject"), h.RejectBooking)
 	}

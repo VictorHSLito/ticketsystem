@@ -43,6 +43,7 @@ var (
 	ErrInvalidScopes       = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "One or more scopes do not exist"}
 	ErrInvalidCredentials  = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Invalid Credentials", Detail: "One or more credentials are invalid"}
 	ErrUnauthorized        = &ApiError{Status: http.StatusUnauthorized, Type: "about:blank", Title: "Not Authorized", Detail: "Not authenticated or expired"}
+	ErrPasswordTooLong     = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "Password must be at most 72 bytes long"}
 	ErrForbidden           = &ApiError{Status: http.StatusForbidden, Type: "about:blank", Title: "Forbidden", Detail: "You don't have enough permissions to realize this operation"}
 )
 
@@ -62,6 +63,8 @@ var domainErrorMap = map[error]*ApiError{
 	domain.ErrApplicationNotFound:        ErrInvalidCredentials,
 	domain.ErrInvalidScopes:              ErrInvalidScopes,
 	domain.ErrInvalidCredentials:         ErrInvalidCredentials,
+	domain.ErrPasswordTooLong:            ErrPasswordTooLong,
+	domain.ErrUserTokenRequired:          ErrForbidden,
 }
 
 func MapDomainError(err error) *ApiError {

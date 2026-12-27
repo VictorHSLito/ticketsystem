@@ -49,6 +49,10 @@ func (r *EventRepo) Create(event *domain.Event) (*domain.Event, error) {
 		return nil, domain.ErrEventAlreadyExists
 	}
 
+	if err != nil {
+		return nil, fmt.Errorf("create event: %w", err)
+	}
+
 	return event, nil
 }
 

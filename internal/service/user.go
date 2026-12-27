@@ -6,7 +6,6 @@ import (
 	"log/slog"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type userStore interface {
@@ -34,7 +33,12 @@ func NewUserService(users userStore, roles roleReader, logger *slog.Logger) *Use
 }
 
 func (s *UserService) CreateUser(username, email, password string) (uint, error) {
-	if s.isUserAlreadyExists(email) {
+	exists, err := s.isUserAlreadyExists(email)
+	if err != nil {
+		return 0, fmt.Errorf("create user: %w", err)
+	}
+
+	if exists {
 		return 0, domain.ErrUserAlreadyExists
 	}
 
@@ -48,13 +52,13 @@ func (s *UserService) CreateUser(username, email, password string) (uint, error)
 		Email:    email,
 		RoleID:   userRole.ID,
 	}
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hashedPassword, err := hashPassword(password)
 	if err != nil {
 		s.logger.Error("Error trying to encrypt password", "error", err)
 		return 0, fmt.Errorf("create user: %w", err)
 	}
 
-	user.Password = string(hashedPassword)
+	user.Password = hashedPassword
 
 	userCreated, err := s.users.Create(user)
 	if err != nil {
@@ -73,16 +77,15 @@ func (s *UserService) FindByID(userID uint) *domain.User {
 	return user
 }
 
-func (s *UserService) isUserAlreadyExists(email string) bool {
+func (s *UserService) isUserAlreadyExists(email string) (bool, error) {
 	user, err := s.users.GetByEmail(email)
+	if err != nil {
+		if errors.Is(err, domain.ErrUserNotFound) {
+			return false, nil
+		}
 
-	if user != nil {
-		return true
+		return false, fmt.Errorf("failed to verify user existence: %w", err)
 	}
 
-	if err != nil && errors.Is(err, domain.ErrUserNotFound) {
-		return false
-	}
-
-	return false
+	return user != nil, nil
 }

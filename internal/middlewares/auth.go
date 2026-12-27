@@ -61,14 +61,14 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		c.Set("claims", claims)
+		c.Set(auth.ClaimsContextKey, claims)
 		c.Next()
 	}
 }
 
 func (m *ApiMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		raw, exists := c.Get("claims")
+		raw, exists := c.Get(auth.ClaimsContextKey)
 		if !exists {
 			m.logger.Error("Failed to read claims: AuthMiddleware didn't create claims")
 			c.Error(handler.ErrInternalServer)

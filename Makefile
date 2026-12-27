@@ -19,14 +19,27 @@ build: ## Compila a API em $(BINARY_DIR)/$(BINARY_NAME)
 	@mkdir -p $(BINARY_DIR)
 	CGO_ENABLED=0 go build -o $(BINARY_DIR)/$(BINARY_NAME) $(CMD_PATH)
 
+# Pacotes que entram na conta de cobertura (wiring como cmd/ e logger ficam de fora).
+UNIT_COVER_PKGS := ./internal/service/...,./internal/handler/...,./internal/middlewares/...,./internal/routes/...,./internal/aws/...
+ALL_COVER_PKGS  := $(UNIT_COVER_PKGS),./internal/repository/...,./internal/database/...
+
 .PHONY: test
-test: ## Roda os testes
+test: ## Roda os testes unitários 
 	go test -race -count=1 ./...
 
+.PHONY: test-integration
+test-integration: ## Roda unitários + integração 
+	go test -race -count=1 -tags integration ./...
+
 .PHONY: cover
-cover: ## Roda os testes com relatório de cobertura
-	go test -race -count=1 -coverprofile=coverage.out ./...
-	go tool cover -func=coverage.out
+cover: ## Cobertura dos testes unitários
+	go test -race -count=1 -coverpkg=$(UNIT_COVER_PKGS) -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out | tail -1
+
+.PHONY: cover-all
+cover-all: ## Cobertura de unitários + integração 
+	go test -race -count=1 -tags integration -coverpkg=$(ALL_COVER_PKGS) -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out | tail -1
 
 .PHONY: lint
 lint: ## Roda o golangci-lint

@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/victorhslito/ticketsystem/internal/domain"
@@ -57,6 +58,41 @@ func (r *BookingRepo) CreateBookingTx(booking *domain.Booking, tickets []domain.
 		// Atualiza o status dos assentos
 		if err := tx.Model(&domain.Seat{}).Where("id IN ?", seatIDs).Update("seat_status", domain.StatusBooked).Error; err != nil {
 			return err
+		}
+
+		return nil
+	})
+}
+
+func (r *BookingRepo) UpdatePendingStatusTx(bookingID uint, status domain.BookingStatus, releaseSeats bool) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var booking domain.Booking
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&booking, bookingID).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return domain.ErrBookingNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("lock booking: %w", err)
+		}
+
+		if booking.BookingStatus != domain.Pending {
+			return domain.ErrBookingInvalidState
+		}
+
+		if err := tx.Model(&booking).Update("booking_status", status).Error; err != nil {
+			return fmt.Errorf("update booking status: %w", err)
+		}
+
+		if !releaseSeats {
+			return nil
+		}
+
+		bookingSeatIDs := tx.Model(&domain.Ticket{}).Select("seat_id").Where("booking_id = ?", bookingID)
+		err = tx.Model(&domain.Seat{}).
+			Where("id IN (?)", bookingSeatIDs).
+			Update("seat_status", domain.StatusAvailable).Error
+		if err != nil {
+			return fmt.Errorf("release seats: %w", err)
 		}
 
 		return nil

@@ -9,6 +9,8 @@ const (
 	Client TokenType = "client"
 )
 
+const ClaimsContextKey = "claims"
+
 type CustomClaims struct {
 	TokenType TokenType `json:"token_type"`
 	Roles     []string  `json:"roles,omitempty"`

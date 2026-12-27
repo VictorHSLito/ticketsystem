@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -8,8 +9,7 @@ import (
 )
 
 type bookingStatusUpdater interface {
-	FindByID(bookingID uint) (*domain.Booking, error)
-	Update(booking *domain.Booking) error
+	UpdatePendingStatusTx(bookingID uint, status domain.BookingStatus, releaseSeats bool) error
 }
 
 type UpdateBookingStatusService struct {
@@ -25,18 +25,12 @@ func NewUpdateBookingStatusService(bookings bookingStatusUpdater, logger *slog.L
 }
 
 func (s *UpdateBookingStatusService) UpdateBooking(bookingID uint, bookingStatus domain.BookingStatus) error {
-	booking, err := s.bookings.FindByID(bookingID)
-	if err != nil {
-		return fmt.Errorf("update booking status: %w", err)
-	}
+	releaseSeats := bookingStatus == domain.Rejected
 
-	if booking.BookingStatus != domain.Pending {
-		s.logger.Error("Tried to execute an unsupported operation")
-		return fmt.Errorf("update booking status: %w", domain.ErrBookingInvalidState)
-	}
-
-	booking.BookingStatus = bookingStatus
-	if err := s.bookings.Update(booking); err != nil {
+	if err := s.bookings.UpdatePendingStatusTx(bookingID, bookingStatus, releaseSeats); err != nil {
+		if errors.Is(err, domain.ErrBookingInvalidState) {
+			s.logger.Error("Tried to execute an unsupported operation", "bookingID", bookingID, "status", bookingStatus)
+		}
 		return fmt.Errorf("update booking status: %w", err)
 	}
 	return nil
