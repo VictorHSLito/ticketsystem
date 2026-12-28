@@ -21,6 +21,9 @@ linters:
     - nilerr
     - errorlint
   settings:
+    errcheck:
+      exclude-functions:
+        - (*github.com/gin-gonic/gin.Context).Error
     revive:
       rules:
         - name: var-naming
@@ -36,10 +39,16 @@ linters:
       disabled-checks:
         - hugeParam
         - rangeValCopy
+        - unnecessaryBlock
+        - unnamedResult
   exclusions:
     paths:
       - bin
       - volume
+    rules:
+      - path: _test\.go
+        linters:
+          - noctx
 
 formatters:
   enable:

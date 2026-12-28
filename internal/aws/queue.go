@@ -31,7 +31,7 @@ func (m *QueueManager) CreateStandardQueue(ctx context.Context, name string, vis
 
 	result, err := m.client.CreateQueue(ctx, input)
 	if err != nil {
-		return "", fmt.Errorf("creating standard queue: %v", err)
+		return "", fmt.Errorf("creating standard queue: %w", err)
 	}
 
 	return *result.QueueUrl, nil
