@@ -14,7 +14,7 @@ type InvalidParam struct {
 	Reason string `json:"reason"`
 }
 
-type ApiError struct {
+type APIError struct {
 	Status        int            `json:"-"`
 	Title         string         `json:"title"`
 	Type          string         `json:"type"`
@@ -23,31 +23,31 @@ type ApiError struct {
 	InvalidParams []InvalidParam `json:"invalid_params,omitempty"`
 }
 
-func (e *ApiError) Error() string {
+func (e *APIError) Error() string {
 	return e.Detail
 }
 
 var (
-	ErrUserNotFound        = &ApiError{Status: http.StatusNotFound, Type: "about:blank", Title: "Not Found", Detail: "User not found!"}
-	ErrEventNotFound       = &ApiError{Status: http.StatusNotFound, Type: "about:blank", Title: "Not Found", Detail: "Event not found!"}
-	ErrEventAlreadyExists  = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Event Duplicated", Detail: "Event already exists!"}
-	ErrBookingNotFound     = &ApiError{Status: http.StatusNotFound, Type: "about:blank", Title: "Not Found", Detail: "Booking not found"}
-	ErrInvalidBookingState = &ApiError{Status: http.StatusConflict, Type: "about:blank", Title: "Conflict", Detail: "Booking is not in a state that can be updated"}
-	ErrUserAlreadyExists   = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "User Duplicated", Detail: "User with this data already exists"}
-	ErrInternalServer      = &ApiError{Status: http.StatusInternalServerError, Type: "about:blank", Title: "Internal Server Error", Detail: "An unexpected error occurred"}
-	ErrDuplicatedResource  = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "Duplicated resource!"}
-	ErrSeatNotFound        = &ApiError{Status: http.StatusNotFound, Type: "about:blank", Title: "Not Found", Detail: "Seat not found or not available"}
-	ErrSeatAlreadyBooked   = &ApiError{Status: http.StatusConflict, Type: "about:blank", Title: "Conflict", Detail: "Seat already booked"}
-	ErrAdminSetupDisabled  = &ApiError{Status: http.StatusForbidden, Type: "about:blank", Title: "Forbidden Action", Detail: "Admin user already exists"}
-	ErrAppAlreadyExists    = &ApiError{Status: http.StatusConflict, Type: "about:blank", Title: "Conflict", Detail: "Application with this name already exists"}
-	ErrInvalidScopes       = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "One or more scopes do not exist"}
-	ErrInvalidCredentials  = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Invalid Credentials", Detail: "One or more credentials are invalid"}
-	ErrUnauthorized        = &ApiError{Status: http.StatusUnauthorized, Type: "about:blank", Title: "Not Authorized", Detail: "Not authenticated or expired"}
-	ErrPasswordTooLong     = &ApiError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "Password must be at most 72 bytes long"}
-	ErrForbidden           = &ApiError{Status: http.StatusForbidden, Type: "about:blank", Title: "Forbidden", Detail: "You don't have enough permissions to realize this operation"}
+	ErrUserNotFound        = &APIError{Status: http.StatusNotFound, Type: "about:blank", Title: "Not Found", Detail: "User not found!"}
+	ErrEventNotFound       = &APIError{Status: http.StatusNotFound, Type: "about:blank", Title: "Not Found", Detail: "Event not found!"}
+	ErrEventAlreadyExists  = &APIError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Event Duplicated", Detail: "Event already exists!"}
+	ErrBookingNotFound     = &APIError{Status: http.StatusNotFound, Type: "about:blank", Title: "Not Found", Detail: "Booking not found"}
+	ErrInvalidBookingState = &APIError{Status: http.StatusConflict, Type: "about:blank", Title: "Conflict", Detail: "Booking is not in a state that can be updated"}
+	ErrUserAlreadyExists   = &APIError{Status: http.StatusBadRequest, Type: "about:blank", Title: "User Duplicated", Detail: "User with this data already exists"}
+	ErrInternalServer      = &APIError{Status: http.StatusInternalServerError, Type: "about:blank", Title: "Internal Server Error", Detail: "An unexpected error occurred"}
+	ErrDuplicatedResource  = &APIError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "Duplicated resource!"}
+	ErrSeatNotFound        = &APIError{Status: http.StatusNotFound, Type: "about:blank", Title: "Not Found", Detail: "Seat not found or not available"}
+	ErrSeatAlreadyBooked   = &APIError{Status: http.StatusConflict, Type: "about:blank", Title: "Conflict", Detail: "Seat already booked"}
+	ErrAdminSetupDisabled  = &APIError{Status: http.StatusForbidden, Type: "about:blank", Title: "Forbidden Action", Detail: "Admin user already exists"}
+	ErrAppAlreadyExists    = &APIError{Status: http.StatusConflict, Type: "about:blank", Title: "Conflict", Detail: "Application with this name already exists"}
+	ErrInvalidScopes       = &APIError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "One or more scopes do not exist"}
+	ErrInvalidCredentials  = &APIError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Invalid Credentials", Detail: "One or more credentials are invalid"}
+	ErrUnauthorized        = &APIError{Status: http.StatusUnauthorized, Type: "about:blank", Title: "Not Authorized", Detail: "Not authenticated or expired"}
+	ErrPasswordTooLong     = &APIError{Status: http.StatusBadRequest, Type: "about:blank", Title: "Bad Request", Detail: "Password must be at most 72 bytes long"}
+	ErrForbidden           = &APIError{Status: http.StatusForbidden, Type: "about:blank", Title: "Forbidden", Detail: "You don't have enough permissions to realize this operation"}
 )
 
-var domainErrorMap = map[error]*ApiError{
+var domainErrorMap = map[error]*APIError{
 	domain.ErrUserNotFound:               ErrUserNotFound,
 	domain.ErrUserAlreadyExists:          ErrUserAlreadyExists,
 	domain.ErrEventNotFound:              ErrEventNotFound,
@@ -67,7 +67,7 @@ var domainErrorMap = map[error]*ApiError{
 	domain.ErrUserTokenRequired:          ErrForbidden,
 }
 
-func MapDomainError(err error) *ApiError {
+func MapDomainError(err error) *APIError {
 	for sentinel, apiErr := range domainErrorMap {
 		if errors.Is(err, sentinel) {
 			return apiErr
@@ -86,7 +86,7 @@ func ErrorHandler() gin.HandlerFunc {
 
 		err := c.Errors.Last().Err
 
-		if apiError, ok := errors.AsType[*ApiError](err); ok {
+		if apiError, ok := errors.AsType[*APIError](err); ok {
 			c.JSON(apiError.Status, gin.H{
 				"type":           apiError.Type,
 				"title":          apiError.Title,
@@ -123,7 +123,7 @@ func BindAndValidate(c *gin.Context, obj any) bool {
 			})
 		}
 
-		c.Error(&ApiError{
+		c.Error(&APIError{
 			Status:        http.StatusBadRequest,
 			Title:         "Validation Error",
 			Type:          "about:blank",
@@ -134,7 +134,7 @@ func BindAndValidate(c *gin.Context, obj any) bool {
 		return false
 	}
 
-	c.Error(&ApiError{
+	c.Error(&APIError{
 		Status:   http.StatusBadRequest,
 		Type:     "about:blank",
 		Title:    "Malformed JSON",

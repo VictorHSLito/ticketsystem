@@ -37,7 +37,7 @@ func (m *QueueManager) CreateStandardQueue(ctx context.Context, name string, vis
 	return *result.QueueUrl, nil
 }
 
-func (m *QueueManager) GetQueueUrl(ctx context.Context, name string) (string, error) {
+func (m *QueueManager) GetQueueURL(ctx context.Context, name string) (string, error) {
 	input := &sqs.GetQueueUrlInput{
 		QueueName: aws.String(name),
 	}

@@ -13,16 +13,16 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/handler"
 )
 
-type ApiMiddleware struct {
+type APIMiddleware struct {
 	publicRSAKey *rsa.PublicKey
 	logger       *slog.Logger
 }
 
-func NewMiddleware(publicKey *rsa.PublicKey, logger *slog.Logger) *ApiMiddleware {
-	return &ApiMiddleware{publicRSAKey: publicKey, logger: logger.With("component", "api_middleware")}
+func NewMiddleware(publicKey *rsa.PublicKey, logger *slog.Logger) *APIMiddleware {
+	return &APIMiddleware{publicRSAKey: publicKey, logger: logger.With("component", "api_middleware")}
 }
 
-func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
+func (m *APIMiddleware) AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 
@@ -66,7 +66,7 @@ func (m *ApiMiddleware) AuthMiddleware() gin.HandlerFunc {
 	}
 }
 
-func (m *ApiMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
+func (m *APIMiddleware) RequireScope(requiredScope string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		raw, exists := c.Get(auth.ClaimsContextKey)
 		if !exists {

@@ -36,7 +36,7 @@ func keys(t *testing.T) (*rsa.PrivateKey, *rsa.PrivateKey) {
 	return serverKey, attackerKey
 }
 
-func newMiddleware(t *testing.T) *ApiMiddleware {
+func newMiddleware(t *testing.T) *APIMiddleware {
 	server, _ := keys(t)
 	return NewMiddleware(&server.PublicKey, slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
@@ -63,7 +63,7 @@ func sign(t *testing.T, method jwt.SigningMethod, key any, claims jwt.Claims) st
 	return token
 }
 
-func protectedRouter(m *ApiMiddleware, scope string) *gin.Engine {
+func protectedRouter(m *APIMiddleware, scope string) *gin.Engine {
 	r := gin.New()
 	r.Use(handler.ErrorHandler())
 	r.GET("/protected", m.AuthMiddleware(), m.RequireScope(scope), func(c *gin.Context) {
@@ -74,7 +74,7 @@ func protectedRouter(m *ApiMiddleware, scope string) *gin.Engine {
 }
 
 func get(r *gin.Engine, authHeader string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "/protected", nil)
+	req := httptest.NewRequest(http.MethodGet, "/protected", http.NoBody)
 	if authHeader != "" {
 		req.Header.Set("Authorization", authHeader)
 	}

@@ -115,6 +115,8 @@ func (c *Consumer) poll(ctx context.Context, msgChan chan *Message) {
 }
 
 func (c *Consumer) worker(ctx context.Context, id int, msgChan <-chan *Message) {
+	c.logger.Debug("worker started", "workerID", id)
+	defer c.logger.Debug("worker stopped", "workerID", id)
 	for msg := range msgChan {
 		select {
 		case <-ctx.Done():
@@ -132,8 +134,8 @@ func (c *Consumer) receiveMessages(ctx context.Context) ([]*Message, error) {
 		VisibilityTimeout:     c.visibilityTimeout,
 		WaitTimeSeconds:       c.waitTimeSeconds,
 		MessageAttributeNames: []string{"All"},
-		AttributeNames: []types.QueueAttributeName{
-			types.QueueAttributeNameAll,
+		MessageSystemAttributeNames: []types.MessageSystemAttributeName{
+			types.MessageSystemAttributeNameAll,
 		},
 	}
 

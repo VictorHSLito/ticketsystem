@@ -66,7 +66,7 @@ func TestQueueManagerCreateStandardQueueAppliesAttributes(t *testing.T) {
 	}
 }
 
-// The application finds its queue with GetQueueUrl at startup (setup.go),
+// The application finds its queue with GetQueueURL at startup (setup.go),
 // so it must return the same URL CreateQueue gave back.
 func TestQueueManagerGetQueueUrl(t *testing.T) {
 	ctx := t.Context()
@@ -79,7 +79,7 @@ func TestQueueManagerGetQueueUrl(t *testing.T) {
 	}
 
 	t.Run("existing queue", func(t *testing.T) {
-		got, err := manager.GetQueueUrl(ctx, name)
+		got, err := manager.GetQueueURL(ctx, name)
 		if err != nil {
 			t.Fatalf("got error %v, want nil", err)
 		}
@@ -91,7 +91,7 @@ func TestQueueManagerGetQueueUrl(t *testing.T) {
 	// The app has to fail fast at startup when the queue is missing
 	// (for example, when start_local.sh wasn't run).
 	t.Run("missing queue returns error", func(t *testing.T) {
-		_, err := manager.GetQueueUrl(ctx, "queue-that-does-not-exist")
+		_, err := manager.GetQueueURL(ctx, "queue-that-does-not-exist")
 		if err == nil {
 			t.Error("got nil error, want an error for a missing queue")
 		}

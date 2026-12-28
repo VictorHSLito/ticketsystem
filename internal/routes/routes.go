@@ -9,7 +9,7 @@ import (
 func RegisterEventsGroup(
 	rg *gin.Engine,
 	h *handler.EventHandler,
-	apiMiddleware *middlewares.ApiMiddleware,
+	apiMiddleware *middlewares.APIMiddleware,
 ) {
 	events := rg.Group("/events")
 	events.Use(apiMiddleware.AuthMiddleware())
@@ -32,7 +32,7 @@ func RegisterUserGroup(rg *gin.Engine, h *handler.UserHandler) {
 func RegisterBookingGroup(
 	rg *gin.Engine,
 	h *handler.BookingHandler,
-	apiMiddleware *middlewares.ApiMiddleware,
+	apiMiddleware *middlewares.APIMiddleware,
 ) {
 	bookings := rg.Group("/bookings")
 	bookings.Use(apiMiddleware.AuthMiddleware())
@@ -61,7 +61,7 @@ func RegisterAdminGroup(rg *gin.Engine, h *handler.AdminHandler) {
 func RegisterApplicationGroup(
 	rg *gin.Engine,
 	h *handler.ApplicationHandler,
-	apiMiddleware *middlewares.ApiMiddleware,
+	apiMiddleware *middlewares.APIMiddleware,
 ) {
 	applications := rg.Group("/apps")
 	applications.Use(apiMiddleware.AuthMiddleware())

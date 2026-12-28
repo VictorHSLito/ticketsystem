@@ -91,8 +91,8 @@ func TestGeneratePasswordTokenSuccess(t *testing.T) {
 	if claims.TokenType != auth.User {
 		t.Errorf("got token type %q, want %q", claims.TokenType, auth.User)
 	}
-	if claims.Subject != "alice" || claims.Email != "alice@test.com" || claims.UserId != 9 {
-		t.Errorf("got sub=%q email=%q userId=%d, want alice/alice@test.com/9", claims.Subject, claims.Email, claims.UserId)
+	if claims.Subject != "alice" || claims.Email != "alice@test.com" || claims.UserID != 9 {
+		t.Errorf("got sub=%q email=%q userId=%d, want alice/alice@test.com/9", claims.Subject, claims.Email, claims.UserID)
 	}
 	if !slices.Equal(claims.Roles, []string{domain.RoleUser}) {
 		t.Errorf("got roles %v, want [user]", claims.Roles)
@@ -157,8 +157,8 @@ func TestGenerateClientCredentialsTokenSuccess(t *testing.T) {
 		t.Errorf("got scopes %v, want [bookings:confirm]", claims.Scopes)
 	}
 	// A machine client is not a user: it must not carry user roles or an id.
-	if len(claims.Roles) != 0 || claims.UserId != 0 {
-		t.Errorf("got roles %v userId %d, want none", claims.Roles, claims.UserId)
+	if len(claims.Roles) != 0 || claims.UserID != 0 {
+		t.Errorf("got roles %v userId %d, want none", claims.Roles, claims.UserID)
 	}
 }
 

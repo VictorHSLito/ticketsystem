@@ -61,7 +61,7 @@ func TestErrorHandler(t *testing.T) {
 	r.GET("/plain-error", func(c *gin.Context) { c.Error(errors.New("secret internal detail")) })
 	r.GET("/ok", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 
-	t.Run("ApiError becomes a problem response", func(t *testing.T) {
+	t.Run("APIError becomes a problem response", func(t *testing.T) {
 		rec := doRequest(t, r, http.MethodGet, "/api-error", nil)
 		p := assertProblem(t, rec, ErrSeatAlreadyBooked)
 		if p.Instance != "/api-error" {

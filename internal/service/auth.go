@@ -74,7 +74,7 @@ func (s *AuthService) GeneratePasswordToken(username, password string) (*AccessT
 		Roles:            []string{user.Role.Name},
 		Scopes:           scopes,
 		Email:            user.Email,
-		UserId:           user.ID,
+		UserID:           user.ID,
 		RegisteredClaims: s.registeredClaims(username),
 	}
 

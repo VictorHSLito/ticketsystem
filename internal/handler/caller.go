@@ -18,7 +18,7 @@ func callerFrom(c *gin.Context) (service.Caller, bool) {
 	}
 
 	return service.Caller{
-		UserID:   claims.UserId,
+		UserID:   claims.UserID,
 		IsAdmin:  slices.Contains(claims.Roles, domain.RoleAdmin),
 		IsClient: claims.TokenType == auth.Client,
 	}, true

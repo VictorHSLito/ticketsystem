@@ -80,7 +80,7 @@ func NewApp() (*App, error) {
 	}
 
 	queueManager := aws.NewQueueManager(sqsClient)
-	queueURL, err := queueManager.GetQueueUrl(ctx, queueName)
+	queueURL, err := queueManager.GetQueueURL(ctx, queueName)
 	if err != nil {
 		return nil, fmt.Errorf("get queue URL for %q: %w", queueName, err)
 	}

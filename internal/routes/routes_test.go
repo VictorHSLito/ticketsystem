@@ -61,7 +61,7 @@ func userToken(t *testing.T, key *rsa.PrivateKey, userID uint, scopes ...string)
 	now := time.Now()
 	token, err := jwt.NewWithClaims(jwt.SigningMethodRS256, &auth.CustomClaims{
 		TokenType: auth.User,
-		UserId:    userID,
+		UserID:    userID,
 		Scopes:    scopes,
 		RegisteredClaims: jwt.RegisteredClaims{
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -75,7 +75,7 @@ func userToken(t *testing.T, key *rsa.PrivateKey, userID uint, scopes ...string)
 }
 
 func call(r *gin.Engine, method, path, token string) int {
-	req := httptest.NewRequest(method, path, nil)
+	req := httptest.NewRequest(method, path, http.NoBody)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

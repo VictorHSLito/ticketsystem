@@ -16,6 +16,6 @@ type CustomClaims struct {
 	Roles     []string  `json:"roles,omitempty"`
 	Scopes    []string  `json:"scopes,omitempty"`
 	Email     string    `json:"email,omitempty"`
-	UserId    uint      `json:"userId,omitempty"`
+	UserID    uint      `json:"userId,omitempty"`
 	jwt.RegisteredClaims
 }

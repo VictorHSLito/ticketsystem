@@ -75,7 +75,7 @@ func assertStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
 	}
 }
 
-func assertProblem(t *testing.T, rec *httptest.ResponseRecorder, want *ApiError) problem {
+func assertProblem(t *testing.T, rec *httptest.ResponseRecorder, want *APIError) problem {
 	t.Helper()
 
 	assertStatus(t, rec, want.Status)

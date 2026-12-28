@@ -21,7 +21,7 @@ type bookingDeps struct {
 }
 
 func userClaims(userID uint, roles ...string) *auth.CustomClaims {
-	return &auth.CustomClaims{TokenType: auth.User, UserId: userID, Roles: roles}
+	return &auth.CustomClaims{TokenType: auth.User, UserID: userID, Roles: roles}
 }
 
 func newBookingDeps() *bookingDeps {
@@ -89,7 +89,7 @@ func TestCreateBookingHandlerErrors(t *testing.T) {
 		name  string
 		setup func(*bookingDeps)
 		body  any
-		want  *ApiError
+		want  *APIError
 	}{
 		{"seat already booked", func(d *bookingDeps) { d.bookings.createErr = domain.ErrSeatAlreadyBooked }, validBooking, ErrSeatAlreadyBooked},
 		{"unknown seat", func(*bookingDeps) {}, CreateBookingDTO{EventID: 1, Seats: []string{"ZZ"}}, ErrSeatNotFound},
