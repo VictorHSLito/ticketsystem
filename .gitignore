@@ -3,3 +3,4 @@
 volume/
 bin/
 coverage.out
+.vscode/*
