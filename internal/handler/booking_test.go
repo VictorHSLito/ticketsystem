@@ -36,10 +36,14 @@ func newBookingDeps() *bookingDeps {
 	}
 }
 
+// testQueueDelaySeconds is the delay the test QueueService is built with.
+// An unusual value, so an assertion can't pass by accident with a default.
+const testQueueDelaySeconds int32 = 42
+
 func (d *bookingDeps) router() *gin.Engine {
 	h := NewBookingHandler(
 		service.NewBookingService(d.bookings, d.users, d.events),
-		service.NewQueueService(d.sqs, "queue-url"),
+		service.NewQueueService(d.sqs, "queue-url", testQueueDelaySeconds),
 		service.NewUpdateBookingStatusService(d.bookings, discardLogger()),
 		discardLogger(),
 	)
@@ -72,8 +76,10 @@ func TestCreateBookingHandlerSuccessSchedulesExpiry(t *testing.T) {
 	if in == nil {
 		t.Fatal("no expiry message was sent")
 	}
-	if in.DelaySeconds != bookingPendingVisibilityDelaySeconds {
-		t.Errorf("got delay %d, want %d", in.DelaySeconds, bookingPendingVisibilityDelaySeconds)
+	// The handler no longer decides the delay: it must arrive at SQS exactly
+	// as configured in the QueueService.
+	if in.DelaySeconds != testQueueDelaySeconds {
+		t.Errorf("got delay %d, want the configured %d", in.DelaySeconds, testQueueDelaySeconds)
 	}
 	var msg service.Message
 	if err := json.Unmarshal([]byte(*in.MessageBody), &msg); err != nil {

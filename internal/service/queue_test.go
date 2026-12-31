@@ -30,13 +30,12 @@ func (f *fakeSender) SendMessage(_ context.Context, in *sqs.SendMessageInput, _ 
 func TestQueueServiceSendMessageBuildsRequest(t *testing.T) {
 	// Arrange
 	sender := &fakeSender{}
-	svc := NewQueueService(sender, "http://queue/url")
+	svc := NewQueueService(sender, "http://queue/url", 10)
 	msg := &Message{Type: "booking", Payload: map[string]any{"bookingId": 3}}
 	before := time.Now().UTC()
 
 	// Act
-	id, err := svc.SendMessage(t.Context(), msg, 10)
-
+	id, err := svc.SendMessage(t.Context(), msg)
 	// Assert
 	if err != nil {
 		t.Fatalf("got error %v, want nil", err)
@@ -49,8 +48,10 @@ func TestQueueServiceSendMessageBuildsRequest(t *testing.T) {
 	if *in.QueueUrl != "http://queue/url" {
 		t.Errorf("got queue url %q", *in.QueueUrl)
 	}
+	// The delay is configuration of the service (SQS_DELAY_SECONDS_MESSAGE),
+	// so it must be the one given to NewQueueService.
 	if in.DelaySeconds != 10 {
-		t.Errorf("got delay %d, want 10", in.DelaySeconds)
+		t.Errorf("got delay %d, want the configured 10", in.DelaySeconds)
 	}
 
 	// The service fills in the ID and timestamp when they're missing.
@@ -81,10 +82,10 @@ func TestQueueServiceSendMessageBuildsRequest(t *testing.T) {
 // A caller-provided id is kept: it's what allows tracing one message
 // across services (correlation id).
 func TestQueueServiceSendMessageKeepsExistingID(t *testing.T) {
-	svc := NewQueueService(&fakeSender{}, "url")
+	svc := NewQueueService(&fakeSender{}, "url", 0)
 	msg := &Message{ID: "my-id", Type: "booking"}
 
-	if _, err := svc.SendMessage(t.Context(), msg, 0); err != nil {
+	if _, err := svc.SendMessage(t.Context(), msg); err != nil {
 		t.Fatalf("got error %v, want nil", err)
 	}
 	if msg.ID != "my-id" {
@@ -95,7 +96,7 @@ func TestQueueServiceSendMessageKeepsExistingID(t *testing.T) {
 func TestQueueServiceSendMessageErrors(t *testing.T) {
 	t.Run("sqs failure is wrapped", func(t *testing.T) {
 		errSQS := errors.New("throttled")
-		_, err := NewQueueService(&fakeSender{err: errSQS}, "url").SendMessage(t.Context(), &Message{}, 0)
+		_, err := NewQueueService(&fakeSender{err: errSQS}, "url", 0).SendMessage(t.Context(), &Message{})
 		if !errors.Is(err, errSQS) {
 			t.Errorf("got error %v, want it to wrap %v", err, errSQS)
 		}
@@ -104,7 +105,7 @@ func TestQueueServiceSendMessageErrors(t *testing.T) {
 	// A payload json can't encode (a channel) must fail BEFORE calling SQS.
 	t.Run("unmarshalable payload", func(t *testing.T) {
 		sender := &fakeSender{}
-		_, err := NewQueueService(sender, "url").SendMessage(t.Context(), &Message{Payload: map[string]any{"bad": make(chan int)}}, 0)
+		_, err := NewQueueService(sender, "url", 0).SendMessage(t.Context(), &Message{Payload: map[string]any{"bad": make(chan int)}})
 		if err == nil {
 			t.Error("got nil error, want a marshaling error")
 		}

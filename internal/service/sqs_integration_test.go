@@ -24,12 +24,12 @@ import (
 func TestQueueServiceSendMessageIntegration(t *testing.T) {
 	client := integrationSQS(t)
 	queueURL := newTestQueue(t, client)
-	queue := NewQueueService(client, queueURL)
+	queue := NewQueueService(client, queueURL, 0)
 
 	msgID, err := queue.SendMessage(t.Context(), &Message{
 		Type:    "booking",
 		Payload: map[string]any{"bookingId": 7},
-	}, 0)
+	})
 	if err != nil {
 		t.Fatalf("got error %v, want nil", err)
 	}
@@ -86,10 +86,10 @@ func TestQueueServiceSendMessageRespectsDelayIntegration(t *testing.T) {
 	const delay = 3 * time.Second
 	client := integrationSQS(t)
 	queueURL := newTestQueue(t, client)
-	queue := NewQueueService(client, queueURL)
+	queue := NewQueueService(client, queueURL, int32(delay.Seconds()))
 
 	sentAt := time.Now()
-	if _, err := queue.SendMessage(t.Context(), &Message{Type: "booking"}, int32(delay.Seconds())); err != nil {
+	if _, err := queue.SendMessage(t.Context(), &Message{Type: "booking"}); err != nil {
 		t.Fatalf("got error %v, want nil", err)
 	}
 
@@ -124,10 +124,10 @@ func TestConsumerDeletesMessageAfterHandlerSuccessIntegration(t *testing.T) {
 		})
 	startConsumer(t, consumer)
 
-	if _, err := NewQueueService(client, queueURL).SendMessage(t.Context(), &Message{
+	if _, err := NewQueueService(client, queueURL, 0).SendMessage(t.Context(), &Message{
 		Type:    "booking",
 		Payload: map[string]any{"bookingId": 1},
-	}, 0); err != nil {
+	}); err != nil {
 		t.Fatalf("failed to send: %v", err)
 	}
 
@@ -161,7 +161,7 @@ func TestConsumerRedeliversMessageAfterHandlerErrorIntegration(t *testing.T) {
 	})
 	startConsumer(t, consumer)
 
-	if _, err := NewQueueService(client, queueURL).SendMessage(t.Context(), &Message{Type: "booking"}, 0); err != nil {
+	if _, err := NewQueueService(client, queueURL, 0).SendMessage(t.Context(), &Message{Type: "booking"}); err != nil {
 		t.Fatalf("failed to send: %v", err)
 	}
 
@@ -206,10 +206,10 @@ func TestBookingExpiresThroughQueueEndToEndIntegration(t *testing.T) {
 	startConsumer(t, NewConsumer(client, ConsumerConfig{QueueURL: queueURL, WaitTimeSeconds: 1, WorkerCount: 1}, discardLogger(), expirer.HandleMessage))
 
 	// Same message shape as BookingHandler.CreateBooking.
-	if _, err := NewQueueService(client, queueURL).SendMessage(t.Context(), &Message{
+	if _, err := NewQueueService(client, queueURL, 0).SendMessage(t.Context(), &Message{
 		Type:    bookingMessageType,
 		Payload: map[string]any{"bookingId": booking.ID},
-	}, 0); err != nil {
+	}); err != nil {
 		t.Fatalf("failed to send: %v", err)
 	}
 
