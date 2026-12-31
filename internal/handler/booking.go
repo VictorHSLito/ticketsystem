@@ -10,8 +10,6 @@ import (
 	"github.com/victorhslito/ticketsystem/internal/service"
 )
 
-const bookingPendingVisibilityDelaySeconds int32 = 10
-
 type BookingHandler struct {
 	bookingService             *service.BookingService
 	queueService               *service.QueueService
@@ -61,7 +59,7 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 		Payload: map[string]any{
 			"bookingId": booking.ID,
 		},
-	}, bookingPendingVisibilityDelaySeconds)
+	})
 	if err != nil {
 		h.logger.Error("Failed to send message", "error", err)
 		c.Error(ErrInternalServer)

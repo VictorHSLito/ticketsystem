@@ -44,6 +44,13 @@ func NewApp() (*App, error) {
 	privateKeyPath := os.Getenv("JWT_PRIVATE_KEY_PATH")
 	publicKeyPath := os.Getenv("JWT_PUBLIC_KEY_PATH")
 	expiresInStr := os.Getenv("JWT_EXPIRES_IN")
+	delaySecondsQueueStr := os.Getenv("SQS_DELAY_SECONDS_MESSAGE")
+
+	delaySecondsQueue, err := strconv.Atoi(delaySecondsQueueStr)
+	if err != nil || delaySecondsQueue < 0 || delaySecondsQueue > 900 {
+		apiLogger.Info("Failed to convert delay_seconds_message property. Using default value")
+		delaySecondsQueue = 300
+	}
 
 	expiresInSec, err := strconv.Atoi(expiresInStr)
 	if err != nil {
@@ -109,7 +116,7 @@ func NewApp() (*App, error) {
 	userService := service.NewUserService(userRepository, roleRepository, apiLogger)
 	eventService := service.NewEventService(eventRepository)
 	bookingService := service.NewBookingService(bookingRepository, userRepository, eventRepository)
-	queueService := service.NewQueueService(sqsClient, queueURL)
+	queueService := service.NewQueueService(sqsClient, queueURL, int32(delaySecondsQueue))
 	updateBookingStatusService := service.NewUpdateBookingStatusService(bookingRepository, apiLogger)
 	expireBookingService := service.NewExpireBookingService(bookingRepository, apiLogger)
 	authService := service.NewAuthService(userRepository, applicationRepository, signKey, publicKey, expiresIn, apiLogger)

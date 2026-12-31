@@ -26,18 +26,18 @@ type sqsSender interface {
 }
 
 type QueueService struct {
-	client   sqsSender
-	queueURL string
+	client       sqsSender
+	queueURL     string
+	delaySeconds int32
 }
 
-func NewQueueService(client sqsSender, queueURL string) *QueueService {
-	return &QueueService{client: client, queueURL: queueURL}
+func NewQueueService(client sqsSender, queueURL string, delaySeconds int32) *QueueService {
+	return &QueueService{client: client, queueURL: queueURL, delaySeconds: delaySeconds}
 }
 
 func (s *QueueService) SendMessage(
 	ctx context.Context,
 	msg *Message,
-	delaySeconds int32,
 ) (string, error) {
 	if msg.ID == "" {
 		msg.ID = uuid.New().String()
@@ -53,7 +53,7 @@ func (s *QueueService) SendMessage(
 	input := &sqs.SendMessageInput{
 		QueueUrl:     aws.String(s.queueURL),
 		MessageBody:  aws.String(string(body)),
-		DelaySeconds: delaySeconds,
+		DelaySeconds: s.delaySeconds,
 		MessageAttributes: map[string]types.MessageAttributeValue{
 			"MessageType": {
 				DataType:    aws.String("String"),
