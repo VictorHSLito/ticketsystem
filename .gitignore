@@ -4,3 +4,9 @@ volume/
 bin/
 coverage.out
 .vscode/*
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
